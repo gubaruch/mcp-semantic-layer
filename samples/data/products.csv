@@ -1,0 +1,9 @@
+product_id,product_name,category,unit_price,currency,stock_quantity,supplier_id,is_active
+PROD-A100,Widget Pro,Electronics,250.00,USD,1500,SUP-001,true
+PROD-B200,Gadget Basic,Electronics,125.50,USD,2300,SUP-001,true
+PROD-C300,Tool Master,Hardware,500.00,USD,800,SUP-002,true
+PROD-D400,Device Ultra,Electronics,750.25,USD,450,SUP-003,true
+PROD-E500,Machine Elite,Hardware,1200.00,USD,200,SUP-002,true
+PROD-F600,Accessory Pack,Accessories,45.00,USD,5000,SUP-004,true
+PROD-G700,Cable Bundle,Accessories,25.00,USD,8000,SUP-004,true
+PROD-H800,Software License,Software,99.99,USD,9999,SUP-005,true

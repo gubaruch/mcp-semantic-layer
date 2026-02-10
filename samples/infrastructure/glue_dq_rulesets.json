@@ -1,0 +1,178 @@
+{
+  "rulesets": [
+    {
+      "name": "customers_quality_ruleset",
+      "description": "Data quality rules for customer data",
+      "target_table": {
+        "database": "governed_truth_db",
+        "table": "customers_good"
+      },
+      "rules": [
+        {
+          "name": "customer_id_completeness",
+          "description": "Customer ID must not be null",
+          "rule_type": "Completeness",
+          "expression": "Completeness \"customer_id\" >= 1.0"
+        },
+        {
+          "name": "customer_id_uniqueness",
+          "description": "Customer ID must be unique",
+          "rule_type": "Uniqueness",
+          "expression": "Uniqueness \"customer_id\" >= 1.0"
+        },
+        {
+          "name": "email_completeness",
+          "description": "Email must not be null",
+          "rule_type": "Completeness",
+          "expression": "Completeness \"email\" >= 0.95"
+        },
+        {
+          "name": "email_format",
+          "description": "Email must match valid format",
+          "rule_type": "PatternMatch",
+          "expression": "ColumnValues \"email\" matches \"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\\\.[a-zA-Z]{2,}\""
+        },
+        {
+          "name": "region_valid_values",
+          "description": "Region must be a valid value",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"region\" in [\"US-EAST\", \"US-WEST\", \"EU-WEST\", \"EU-EAST\", \"APAC\", \"LATAM\"]"
+        },
+        {
+          "name": "lifetime_value_positive",
+          "description": "Lifetime value must be non-negative",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"lifetime_value\" >= 0"
+        },
+        {
+          "name": "account_status_valid",
+          "description": "Account status must be valid",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"account_status\" in [\"ACTIVE\", \"INACTIVE\", \"SUSPENDED\", \"PENDING\"]"
+        },
+        {
+          "name": "signup_date_not_future",
+          "description": "Signup date must not be in the future",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"signup_date\" <= now()"
+        }
+      ],
+      "dqdl_ruleset": "Rules = [ Completeness \"customer_id\" >= 1.0, Uniqueness \"customer_id\" >= 1.0, Completeness \"email\" >= 0.95, ColumnValues \"region\" in [\"US-EAST\", \"US-WEST\", \"EU-WEST\", \"EU-EAST\", \"APAC\", \"LATAM\"], ColumnValues \"lifetime_value\" >= 0, ColumnValues \"account_status\" in [\"ACTIVE\", \"INACTIVE\", \"SUSPENDED\", \"PENDING\"] ]"
+    },
+    {
+      "name": "transactions_quality_ruleset",
+      "description": "Data quality rules for transaction data",
+      "target_table": {
+        "database": "governed_truth_db",
+        "table": "transactions"
+      },
+      "rules": [
+        {
+          "name": "transaction_id_completeness",
+          "description": "Transaction ID must not be null",
+          "rule_type": "Completeness",
+          "expression": "Completeness \"transaction_id\" >= 1.0"
+        },
+        {
+          "name": "transaction_id_uniqueness",
+          "description": "Transaction ID must be unique",
+          "rule_type": "Uniqueness",
+          "expression": "Uniqueness \"transaction_id\" >= 1.0"
+        },
+        {
+          "name": "amount_positive",
+          "description": "Transaction amount must be positive",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"amount\" > 0"
+        },
+        {
+          "name": "currency_valid",
+          "description": "Currency must be a valid ISO code",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"currency\" in [\"USD\", \"EUR\", \"GBP\", \"JPY\", \"CAD\", \"AUD\"]"
+        },
+        {
+          "name": "status_valid",
+          "description": "Transaction status must be valid",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"status\" in [\"PENDING\", \"COMPLETED\", \"FAILED\", \"REFUNDED\", \"CANCELLED\"]"
+        },
+        {
+          "name": "payment_method_valid",
+          "description": "Payment method must be valid",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"payment_method\" in [\"CREDIT_CARD\", \"DEBIT_CARD\", \"BANK_TRANSFER\", \"PAYPAL\", \"CRYPTO\"]"
+        },
+        {
+          "name": "customer_id_referential",
+          "description": "Customer ID should reference existing customer",
+          "rule_type": "ReferentialIntegrity",
+          "expression": "ReferentialIntegrity \"customer_id\" \"governed_truth_db.customers_good.customer_id\" >= 0.95"
+        }
+      ],
+      "dqdl_ruleset": "Rules = [ Completeness \"transaction_id\" >= 1.0, Uniqueness \"transaction_id\" >= 1.0, ColumnValues \"amount\" > 0, ColumnValues \"currency\" in [\"USD\", \"EUR\", \"GBP\", \"JPY\", \"CAD\", \"AUD\"], ColumnValues \"status\" in [\"PENDING\", \"COMPLETED\", \"FAILED\", \"REFUNDED\", \"CANCELLED\"], ColumnValues \"payment_method\" in [\"CREDIT_CARD\", \"DEBIT_CARD\", \"BANK_TRANSFER\", \"PAYPAL\", \"CRYPTO\"] ]"
+    },
+    {
+      "name": "products_quality_ruleset",
+      "description": "Data quality rules for product catalog",
+      "target_table": {
+        "database": "governed_truth_db",
+        "table": "products"
+      },
+      "rules": [
+        {
+          "name": "product_id_completeness",
+          "description": "Product ID must not be null",
+          "rule_type": "Completeness",
+          "expression": "Completeness \"product_id\" >= 1.0"
+        },
+        {
+          "name": "product_id_uniqueness",
+          "description": "Product ID must be unique",
+          "rule_type": "Uniqueness",
+          "expression": "Uniqueness \"product_id\" >= 1.0"
+        },
+        {
+          "name": "product_name_completeness",
+          "description": "Product name must not be null",
+          "rule_type": "Completeness",
+          "expression": "Completeness \"product_name\" >= 1.0"
+        },
+        {
+          "name": "unit_price_positive",
+          "description": "Unit price must be positive",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"unit_price\" > 0"
+        },
+        {
+          "name": "stock_non_negative",
+          "description": "Stock quantity must be non-negative",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"stock_quantity\" >= 0"
+        },
+        {
+          "name": "category_valid",
+          "description": "Category must be valid",
+          "rule_type": "ColumnValues",
+          "expression": "ColumnValues \"category\" in [\"Electronics\", \"Hardware\", \"Software\", \"Accessories\", \"Services\"]"
+        }
+      ],
+      "dqdl_ruleset": "Rules = [ Completeness \"product_id\" >= 1.0, Uniqueness \"product_id\" >= 1.0, Completeness \"product_name\" >= 1.0, ColumnValues \"unit_price\" > 0, ColumnValues \"stock_quantity\" >= 0, ColumnValues \"category\" in [\"Electronics\", \"Hardware\", \"Software\", \"Accessories\", \"Services\"] ]"
+    }
+  ],
+  "scoring": {
+    "description": "Quality score calculation methodology",
+    "method": "weighted_average",
+    "weights": {
+      "completeness": 0.25,
+      "uniqueness": 0.25,
+      "validity": 0.30,
+      "referential_integrity": 0.20
+    },
+    "thresholds": {
+      "trust_gate": 0.85,
+      "warning": 0.90,
+      "excellent": 0.95
+    }
+  }
+}

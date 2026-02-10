@@ -1,0 +1,342 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'AWS Governed-Truth MCP Server - Sample Infrastructure'
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: governed-truth-demo
+    Description: Environment name prefix for resources
+
+  DataZoneDomainName:
+    Type: String
+    Default: GovernedTruthDomain
+    Description: Name for the DataZone domain
+
+  GlueDatabaseName:
+    Type: String
+    Default: governed_truth_db
+    Description: Name for the Glue database
+
+Resources:
+  #############################################
+  # S3 Bucket for Data and Athena Results
+  #############################################
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${EnvironmentName}-data-${AWS::AccountId}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - Key: Project
+          Value: GovernedTruthMCP
+
+  AthenaResultsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${EnvironmentName}-athena-results-${AWS::AccountId}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteOldResults
+            Status: Enabled
+            ExpirationInDays: 7
+      Tags:
+        - Key: Project
+          Value: GovernedTruthMCP
+
+  #############################################
+  # Glue Database and Tables
+  #############################################
+  GlueDatabase:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: !Ref GlueDatabaseName
+        Description: Database for Governed Truth MCP demo data
+
+  CustomersGoodTable:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref GlueDatabase
+      TableInput:
+        Name: customers_good
+        Description: Customer data with high quality (passes Trust Gate)
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: csv
+          skip.header.line.count: '1'
+        StorageDescriptor:
+          Location: !Sub 's3://${DataBucket}/customers_good/'
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe
+            Parameters:
+              field.delim: ','
+              serialization.format: ','
+          Columns:
+            - Name: customer_id
+              Type: string
+            - Name: email
+              Type: string
+            - Name: full_name
+              Type: string
+            - Name: region
+              Type: string
+            - Name: signup_date
+              Type: date
+            - Name: account_status
+              Type: string
+            - Name: lifetime_value
+              Type: double
+
+  CustomersBadTable:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref GlueDatabase
+      TableInput:
+        Name: customers_bad
+        Description: Customer data with quality issues (fails Trust Gate)
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: csv
+          skip.header.line.count: '1'
+        StorageDescriptor:
+          Location: !Sub 's3://${DataBucket}/customers_bad/'
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe
+            Parameters:
+              field.delim: ','
+              serialization.format: ','
+          Columns:
+            - Name: customer_id
+              Type: string
+            - Name: email
+              Type: string
+            - Name: full_name
+              Type: string
+            - Name: region
+              Type: string
+            - Name: signup_date
+              Type: string
+            - Name: account_status
+              Type: string
+            - Name: lifetime_value
+              Type: double
+
+  TransactionsTable:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref GlueDatabase
+      TableInput:
+        Name: transactions
+        Description: Transaction records
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: csv
+          skip.header.line.count: '1'
+        StorageDescriptor:
+          Location: !Sub 's3://${DataBucket}/transactions/'
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe
+            Parameters:
+              field.delim: ','
+              serialization.format: ','
+          Columns:
+            - Name: transaction_id
+              Type: string
+            - Name: customer_id
+              Type: string
+            - Name: product_id
+              Type: string
+            - Name: amount
+              Type: double
+            - Name: currency
+              Type: string
+            - Name: transaction_date
+              Type: date
+            - Name: payment_method
+              Type: string
+            - Name: status
+              Type: string
+
+  ProductsTable:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref GlueDatabase
+      TableInput:
+        Name: products
+        Description: Product catalog
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: csv
+          skip.header.line.count: '1'
+        StorageDescriptor:
+          Location: !Sub 's3://${DataBucket}/products/'
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.apache.hadoop.hive.serde2.lazy.LazySimpleSerDe
+            Parameters:
+              field.delim: ','
+              serialization.format: ','
+          Columns:
+            - Name: product_id
+              Type: string
+            - Name: product_name
+              Type: string
+            - Name: category
+              Type: string
+            - Name: unit_price
+              Type: double
+            - Name: currency
+              Type: string
+            - Name: stock_quantity
+              Type: int
+            - Name: supplier_id
+              Type: string
+            - Name: is_active
+              Type: boolean
+
+  #############################################
+  # Athena Workgroup
+  #############################################
+  AthenaWorkgroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Sub '${EnvironmentName}-workgroup'
+      Description: Workgroup for Governed Truth MCP queries
+      State: ENABLED
+      WorkGroupConfiguration:
+        EnforceWorkGroupConfiguration: true
+        PublishCloudWatchMetricsEnabled: true
+        ResultConfiguration:
+          OutputLocation: !Sub 's3://${AthenaResultsBucket}/results/'
+          EncryptionConfiguration:
+            EncryptionOption: SSE_S3
+
+  #############################################
+  # IAM Role for MCP Server
+  #############################################
+  MCPServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${EnvironmentName}-mcp-server-role'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+                - ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: GovernedTruthMCPPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # DataZone permissions
+              - Effect: Allow
+                Action:
+                  - datazone:GetAsset
+                  - datazone:ListSubscriptions
+                  - datazone:GetTimeSeriesDataPoint
+                  - datazone:Search
+                  - datazone:GetDomain
+                  - datazone:ListProjects
+                Resource: '*'
+              # Glue permissions
+              - Effect: Allow
+                Action:
+                  - glue:GetTable
+                  - glue:GetTables
+                  - glue:GetDatabase
+                  - glue:GetDatabases
+                  - glue:GetDataQualityResult
+                  - glue:GetDataQualityRulesetEvaluationRun
+                Resource: '*'
+              # Athena permissions
+              - Effect: Allow
+                Action:
+                  - athena:StartQueryExecution
+                  - athena:GetQueryExecution
+                  - athena:GetQueryResults
+                  - athena:StopQueryExecution
+                  - athena:GetWorkGroup
+                Resource:
+                  - !Sub 'arn:aws:athena:${AWS::Region}:${AWS::AccountId}:workgroup/${EnvironmentName}-workgroup'
+              # S3 permissions
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt DataBucket.Arn
+                  - !Sub '${DataBucket.Arn}/*'
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                Resource:
+                  - !GetAtt AthenaResultsBucket.Arn
+                  - !Sub '${AthenaResultsBucket.Arn}/*'
+
+Outputs:
+  DataBucketName:
+    Description: S3 bucket for sample data
+    Value: !Ref DataBucket
+    Export:
+      Name: !Sub '${EnvironmentName}-DataBucket'
+
+  AthenaResultsBucketName:
+    Description: S3 bucket for Athena query results
+    Value: !Ref AthenaResultsBucket
+    Export:
+      Name: !Sub '${EnvironmentName}-AthenaResultsBucket'
+
+  GlueDatabaseName:
+    Description: Glue database name
+    Value: !Ref GlueDatabase
+    Export:
+      Name: !Sub '${EnvironmentName}-GlueDatabase'
+
+  AthenaWorkgroupName:
+    Description: Athena workgroup name
+    Value: !Ref AthenaWorkgroup
+    Export:
+      Name: !Sub '${EnvironmentName}-AthenaWorkgroup'
+
+  MCPServerRoleArn:
+    Description: IAM Role ARN for MCP server
+    Value: !GetAtt MCPServerRole.Arn
+    Export:
+      Name: !Sub '${EnvironmentName}-MCPServerRoleArn'
+
+  AthenaOutputLocation:
+    Description: Athena output location for .env configuration
+    Value: !Sub 's3://${AthenaResultsBucket}/results/'

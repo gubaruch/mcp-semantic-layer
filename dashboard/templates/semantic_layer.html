@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Semantic Layer - Interactive Testing</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .config-info {
+            display: flex;
+            gap: 20px;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+
+        .config-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .config-item strong {
+            color: #333;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .panel h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .search-box input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+        }
+
+        .asset-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .asset-card {
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .asset-card:hover {
+            border-color: #667eea;
+            transform: translateX(5px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .asset-card.selected {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .asset-card.trusted {
+            border-left: 4px solid #10b981;
+        }
+
+        .asset-card.unsafe {
+            border-left: 4px solid #ef4444;
+        }
+
+        .asset-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 10px;
+        }
+
+        .asset-name {
+            font-weight: 600;
+            color: #333;
+            font-size: 16px;
+        }
+
+        .quality-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .quality-badge.trusted {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .quality-badge.unsafe {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .asset-description {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 10px;
+            line-height: 1.5;
+        }
+
+        .asset-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 12px;
+            color: #999;
+        }
+
+        .glossary-terms {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .glossary-term {
+            background: #f3f4f6;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            color: #666;
+        }
+
+        .details-panel {
+            display: none;
+        }
+
+        .details-panel.active {
+            display: block;
+        }
+
+        .trust-gate {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .trust-gate-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        .trust-gate-icon {
+            font-size: 32px;
+        }
+
+        .trust-gate-status {
+            flex: 1;
+        }
+
+        .trust-gate-status h3 {
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+
+        .trust-gate-status.passed h3 {
+            color: #10b981;
+        }
+
+        .trust-gate-status.blocked h3 {
+            color: #ef4444;
+        }
+
+        .quality-score {
+            font-size: 24px;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .quality-bar {
+            height: 8px;
+            background: #e5e7eb;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .quality-bar-fill {
+            height: 100%;
+            transition: width 0.5s;
+        }
+
+        .quality-bar-fill.high {
+            background: #10b981;
+        }
+
+        .quality-bar-fill.low {
+            background: #ef4444;
+        }
+
+        .sql-template {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            overflow-x: auto;
+            margin-top: 15px;
+        }
+
+        .sql-keyword {
+            color: #60a5fa;
+            font-weight: 600;
+        }
+
+        .columns-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .column-item {
+            background: #f9fafb;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .column-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .column-type {
+            color: #666;
+            font-size: 11px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .asset-card {
+            animation: fadeIn 0.3s ease-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔒 AWS Semantic Layer - Interactive Testing</h1>
+            <p>Discover data assets, validate quality with Trust Gate, and generate SQL templates</p>
+            <div class="config-info" id="config-info">
+                <div class="config-item">
+                    <span>🌐</span>
+                    <span><strong>Domain:</strong> <span id="domain-id">Loading...</span></span>
+                </div>
+                <div class="config-item">
+                    <span>🎯</span>
+                    <span><strong>Trust Threshold:</strong> <span id="trust-threshold">Loading...</span></span>
+                </div>
+                <div class="config-item">
+                    <span>📍</span>
+                    <span><strong>Region:</strong> <span id="region">Loading...</span></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <!-- Left Panel: Asset Discovery -->
+            <div class="panel">
+                <h2>🔍 Discover Assets</h2>
+                <div class="search-box">
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="Search by business terms (e.g., customer, revenue, transaction)..."
+                        value="customer"
+                    >
+                    <button class="btn btn-primary" onclick="discoverAssets()">Search</button>
+                </div>
+                
+                <div id="asset-list" class="asset-list">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📊</div>
+                        <p>Click "Search" to discover data assets</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Asset Details -->
+            <div class="panel">
+                <h2>📋 Asset Details</h2>
+                
+                <div id="details-empty" class="empty-state">
+                    <div class="empty-state-icon">👈</div>
+                    <p>Select an asset to view details</p>
+                </div>
+
+                <div id="details-panel" class="details-panel">
+                    <!-- Trust Gate Section -->
+                    <div class="trust-gate" id="trust-gate">
+                        <div class="trust-gate-header">
+                            <div class="trust-gate-icon" id="trust-gate-icon">🔒</div>
+                            <div class="trust-gate-status" id="trust-gate-status">
+                                <h3 id="trust-gate-title">Checking Trust Gate...</h3>
+                                <div class="quality-score" id="quality-score">--</div>
+                            </div>
+                        </div>
+                        <div class="quality-bar">
+                            <div class="quality-bar-fill" id="quality-bar-fill" style="width: 0%"></div>
+                        </div>
+                        <p id="trust-gate-message" style="margin-top: 10px; font-size: 13px; color: #666;"></p>
+                    </div>
+
+                    <!-- SQL Template Section -->
+                    <div id="sql-section" style="display: none;">
+                        <h3 style="margin-bottom: 15px; color: #333;">SQL Query Template</h3>
+                        <div class="sql-template" id="sql-template">
+                            SELECT * FROM table LIMIT 100
+                        </div>
+                        
+                        <h3 style="margin: 25px 0 15px; color: #333;">Available Columns</h3>
+                        <div class="columns-list" id="columns-list"></div>
+                    </div>
+
+                    <div id="error-message" class="error" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedAssetId = null;
+
+        // Load configuration on page load
+        window.onload = async () => {
+            try {
+                const response = await fetch('/api/config');
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('domain-id').textContent = data.domain_id;
+                    document.getElementById('trust-threshold').textContent = data.trust_threshold;
+                    document.getElementById('region').textContent = data.region;
+                }
+            } catch (error) {
+                console.error('Failed to load config:', error);
+            }
+        };
+
+        async function discoverAssets() {
+            const searchQuery = document.getElementById('search-input').value;
+            const assetList = document.getElementById('asset-list');
+            
+            assetList.innerHTML = '<div class="loading">🔍 Discovering assets...</div>';
+            
+            try {
+                const response = await fetch('/api/discover', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ search_query: searchQuery })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success && data.assets.length > 0) {
+                    assetList.innerHTML = data.assets.map(asset => `
+                        <div class="asset-card ${asset.quality_status.toLowerCase()}" 
+                             onclick="selectAsset('${asset.asset_id}')">
+                            <div class="asset-header">
+                                <div class="asset-name">${asset.name}</div>
+                                <div class="quality-badge ${asset.quality_status.toLowerCase()}">
+                                    ${asset.quality_status} (${asset.quality_score.toFixed(2)})
+                                </div>
+                            </div>
+                            <div class="asset-description">${asset.description}</div>
+                            <div class="asset-meta">
+                                <span>👤 ${asset.owner}</span>
+                                <span>📊 ${asset.columns.length} columns</span>
+                            </div>
+                            <div class="glossary-terms">
+                                ${asset.glossary_terms.map(term => 
+                                    `<span class="glossary-term">${term}</span>`
+                                ).join('')}
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    assetList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🔍</div>
+                            <p>No assets found for "${searchQuery}"</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                assetList.innerHTML = `
+                    <div class="error">
+                        ❌ Error: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function selectAsset(assetId) {
+            selectedAssetId = assetId;
+            
+            // Update UI
+            document.querySelectorAll('.asset-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            event.currentTarget.classList.add('selected');
+            
+            document.getElementById('details-empty').style.display = 'none';
+            document.getElementById('details-panel').classList.add('active');
+            document.getElementById('sql-section').style.display = 'none';
+            document.getElementById('error-message').style.display = 'none';
+            
+            // Validate access (Trust Gate)
+            try {
+                const response = await fetch(`/api/validate/${assetId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const passed = data.allowed;
+                    const score = data.quality_score;
+                    
+                    document.getElementById('trust-gate-icon').textContent = passed ? '✅' : '❌';
+                    document.getElementById('trust-gate-title').textContent = 
+                        passed ? 'TRUST GATE PASSED' : 'TRUST GATE BLOCKED';
+                    document.getElementById('trust-gate-status').className = 
+                        `trust-gate-status ${passed ? 'passed' : 'blocked'}`;
+                    document.getElementById('quality-score').textContent = score.toFixed(2);
+                    document.getElementById('quality-bar-fill').style.width = `${score * 100}%`;
+                    document.getElementById('quality-bar-fill').className = 
+                        `quality-bar-fill ${score >= 0.85 ? 'high' : 'low'}`;
+                    document.getElementById('trust-gate-message').textContent = data.message;
+                    
+                    // If passed, get SQL template
+                    if (passed) {
+                        await loadSQLTemplate(assetId);
+                    }
+                }
+            } catch (error) {
+                document.getElementById('error-message').textContent = `Error: ${error.message}`;
+                document.getElementById('error-message').style.display = 'block';
+            }
+        }
+
+        async function loadSQLTemplate(assetId) {
+            try {
+                const response = await fetch(`/api/template/${assetId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('sql-section').style.display = 'block';
+                    
+                    // Format SQL with syntax highlighting
+                    const sql = data.suggested_query
+                        .replace(/SELECT/g, '<span class="sql-keyword">SELECT</span>')
+                        .replace(/FROM/g, '<span class="sql-keyword">FROM</span>')
+                        .replace(/WHERE/g, '<span class="sql-keyword">WHERE</span>')
+                        .replace(/LIMIT/g, '<span class="sql-keyword">LIMIT</span>');
+                    
+                    document.getElementById('sql-template').innerHTML = sql;
+                    
+                    // Display columns
+                    document.getElementById('columns-list').innerHTML = data.columns.map(col => `
+                        <div class="column-item">
+                            <div class="column-name">${col.name}</div>
+                            <div class="column-type">${col.type}</div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('Failed to load SQL template:', error);
+            }
+        }
+
+        // Allow Enter key to search
+        document.getElementById('search-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                discoverAssets();
+            }
+        });
+    </script>
+</body>
+</html>

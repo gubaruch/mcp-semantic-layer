@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Agent Reasoning - Governed-Truth MCP</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            color: #667eea;
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+        }
+        
+        .panel {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .panel h2 {
+            color: #333;
+            font-size: 20px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        /* Agent Reasoning Panel */
+        .reasoning-step {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .reasoning-step.active {
+            background: #e7eaff;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        
+        .step-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .step-icon {
+            font-size: 24px;
+            margin-right: 10px;
+        }
+        
+        .step-title {
+            font-weight: 600;
+            color: #333;
+            flex: 1;
+        }
+        
+        .step-status {
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+        
+        .step-status.thinking {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .step-status.complete {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .step-content {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+        }
+        
+        .thought-bubble {
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-style: italic;
+            border: 2px dashed #667eea;
+        }
+        
+        .tool-call {
+            background: #e7eaff;
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+        
+        .tool-call .tool-name {
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        /* Architecture with Agent */
+        .full-architecture {
+            padding: 30px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 12px;
+        }
+        
+        .arch-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 30px;
+            position: relative;
+        }
+        
+        .arch-box {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            min-width: 200px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            text-align: center;
+            position: relative;
+        }
+        
+        .arch-box.agent {
+            border: 3px solid #ff6b6b;
+            min-width: 300px;
+        }
+        
+        .arch-box.active {
+            transform: scale(1.05);
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+        }
+        
+        .arch-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        
+        .arch-title {
+            font-weight: 700;
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .arch-subtitle {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .arch-details {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+            text-align: left;
+        }
+        
+        .detail-line {
+            font-size: 11px;
+            color: #666;
+            padding: 3px 0;
+        }
+        
+        .vertical-arrow {
+            width: 3px;
+            height: 50px;
+            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+            margin: 0 auto;
+            position: relative;
+        }
+        
+        .vertical-arrow::after {
+            content: "▼";
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #764ba2;
+            font-size: 20px;
+        }
+        
+        .vertical-arrow.active {
+            animation: flow 1s infinite;
+        }
+        
+        @keyframes flow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        .arrow-label {
+            text-align: center;
+            font-size: 12px;
+            color: #667eea;
+            font-weight: 600;
+            margin: 5px 0;
+        }
+        
+        .scenario-selector {
+            margin-bottom: 20px;
+        }
+        
+        .scenario-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+        }
+        
+        .scenario-btn:hover {
+            background: #e9ecef;
+            border-color: #667eea;
+        }
+        
+        .scenario-btn.active {
+            background: #e7eaff;
+            border-color: #667eea;
+        }
+        
+        .scenario-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .scenario-desc {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+        
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 AI Agent Reasoning with Governed Data</h1>
+            <p>Watch how an AI agent thinks, reasons, and uses MCP tools to answer questions with governed data</p>
+        </div>
+        
+        <div class="main-layout">
+            <!-- Left Panel: Scenarios -->
+            <div class="panel">
+                <h2>📋 Demo Scenarios</h2>
+                
+                <div class="scenario-selector">
+                    <button class="scenario-btn" onclick="selectScenario('customer-analysis')">
+                        <div class="scenario-title">🎯 Customer Analysis</div>
+                        <div class="scenario-desc">Analyze customer revenue by region</div>
+                    </button>
+                    
+                    <button class="scenario-btn" onclick="selectScenario('quality-check')">
+                        <div class="scenario-title">🔒 Quality Gate Demo</div>
+                        <div class="scenario-desc">See trust gate block bad data</div>
+                    </button>
+                    
+                    <button class="scenario-btn" onclick="selectScenario('product-insights')">
+                        <div class="scenario-title">📊 Product Insights</div>
+                        <div class="scenario-desc">Find top-selling products</div>
+                    </button>
+                    
+                    <button class="scenario-btn" onclick="selectScenario('data-join')">
+                        <div class="scenario-title">🔗 Multi-Table Join</div>
+                        <div class="scenario-desc">Join customers with transactions</div>
+                    </button>
+                </div>
+                
+                <button class="btn btn-primary" id="run-btn" onclick="runScenario()">
+                    ▶️ Run Scenario
+                </button>
+                
+                <div style="margin-top: 20px; padding: 15px; background: #fff3cd; border-radius: 8px;">
+                    <strong>💡 How it works:</strong>
+                    <p style="font-size: 12px; margin-top: 8px; color: #666;">
+                        The AI agent receives a user question, breaks it down into steps, 
+                        uses MCP tools to query governed data, and synthesizes an answer.
+                    </p>
+                </div>
+            </div>
+            
+            <!-- Right Panel: Agent Reasoning & Architecture -->
+            <div>
+                <div class="panel" style="margin-bottom: 20px;">
+                    <h2>🧠 Agent Reasoning Process</h2>
+                    <div id="reasoning-steps">
+                        <div style="text-align: center; padding: 40px; color: #999;">
+                            <div style="font-size: 48px; margin-bottom: 15px;">🤖</div>
+                            <div>Select a scenario and click "Run Scenario" to see the agent think</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <h2>🏗️ Complete Architecture with Agent</h2>
+                    <div class="full-architecture">
+                        <div class="arch-row">
+                            <div class="arch-box agent" id="agent-box">
+                                <div class="arch-icon">🤖</div>
+                                <div class="arch-title">AI Agent</div>
+                                <div class="arch-subtitle">Claude / GPT-4</div>
+                                <div class="arch-details">
+                                    <div class="detail-line">• Receives user question</div>
+                                    <div class="detail-line">• Plans approach</div>
+                                    <div class="detail-line">• Calls MCP tools</div>
+                                    <div class="detail-line">• Synthesizes answer</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="vertical-arrow" id="arrow-agent"></div>
+                        <div class="arrow-label">Uses MCP Tools</div>
+                        
+                        <div class="arch-row">
+                            <div class="arch-box" id="mcp-box" style="border-left: 4px solid #667eea;">
+                                <div class="arch-icon">🔧</div>
+                                <div class="arch-title">MCP Server</div>
+                                <div class="arch-subtitle">server.py</div>
+                            </div>
+                        </div>
+                        
+                        <div class="vertical-arrow" id="arrow-mcp"></div>
+                        <div class="arrow-label">Orchestrates</div>
+                        
+                        <div class="arch-row">
+                            <div class="arch-box" id="orch-box" style="border-left: 4px solid #f093fb;">
+                                <div class="arch-icon">⚙️</div>
+                                <div class="arch-title">Orchestrator</div>
+                                <div class="arch-subtitle">Trust Gate + Query Logic</div>
+                            </div>
+                        </div>
+                        
+                        <div class="vertical-arrow" id="arrow-orch"></div>
+                        <div class="arrow-label">Queries</div>
+                        
+                        <div class="arch-row" style="gap: 20px;">
+                            <div class="arch-box" id="athena-box" style="border-left: 4px solid #ff9900;">
+                                <div class="arch-icon">🔍</div>
+                                <div class="arch-title">Athena</div>
+                            </div>
+                            <div class="arch-box" id="glue-box" style="border-left: 4px solid #ff9900;">
+                                <div class="arch-icon">📊</div>
+                                <div class="arch-title">Glue</div>
+                            </div>
+                            <div class="arch-box" id="s3-box" style="border-left: 4px solid #ff9900;">
+                                <div class="arch-icon">🗄️</div>
+                                <div class="arch-title">S3</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let selectedScenario = null;
+        
+        const scenarios = {
+            'customer-analysis': {
+                title: 'Customer Revenue Analysis',
+                question: 'What are the top 3 customers by revenue and which regions are they from?',
+                steps: [
+                    {
+                        icon: '🤔',
+                        title: 'Understanding the Question',
+                        thought: 'The user wants to know top customers by revenue and their regions. I need to query customer and transaction data.',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '📋',
+                        title: 'Planning the Approach',
+                        thought: 'I\'ll need to: 1) Query customers table, 2) Query transactions table, 3) Join and calculate revenue, 4) Sort by revenue',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🔍',
+                        title: 'Querying Customer Data',
+                        thought: 'Using query_governed_data tool to get customer information',
+                        tool: 'query_governed_data(table="customers_good")',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '💰',
+                        title: 'Querying Transaction Data',
+                        thought: 'Now getting transaction data to calculate revenue per customer',
+                        tool: 'query_governed_data(table="transactions")',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🔒',
+                        title: 'Trust Gate Validation',
+                        thought: 'Both tables passed quality checks (>0.85 threshold). Data is safe to use!',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🧮',
+                        title: 'Processing & Analysis',
+                        thought: 'Joining data, calculating total revenue per customer, sorting by revenue...',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '✅',
+                        title: 'Synthesizing Answer',
+                        thought: 'Top 3 customers: Frank Garcia ($1,200, EU-WEST), Jack Anderson ($1,200, APAC), Bob Smith ($1,000, US-WEST)',
+                        status: 'complete'
+                    }
+                ]
+            },
+            'quality-check': {
+                title: 'Quality Gate Demonstration',
+                question: 'Show me data from the customers_bad table',
+                steps: [
+                    {
+                        icon: '🤔',
+                        title: 'Understanding the Request',
+                        thought: 'User wants data from customers_bad table. I\'ll query it using the MCP tool.',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🔍',
+                        title: 'Attempting to Query',
+                        thought: 'Calling query_governed_data for customers_bad table...',
+                        tool: 'query_governed_data(table="customers_bad")',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🔒',
+                        title: 'Trust Gate Check',
+                        thought: 'Checking data quality score from Glue Data Quality...',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🚫',
+                        title: 'Quality Gate BLOCKED',
+                        thought: 'Data quality score: 0.62 < threshold: 0.85. Access DENIED!',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '⚠️',
+                        title: 'Explaining to User',
+                        thought: 'The data has quality issues: duplicate IDs, invalid emails, missing fields. Cannot provide this data.',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '✅',
+                        title: 'Providing Alternative',
+                        thought: 'Suggesting to use customers_good table instead, which has 95% quality score.',
+                        status: 'complete'
+                    }
+                ]
+            },
+            'product-insights': {
+                title: 'Product Sales Analysis',
+                question: 'Which products are selling the most?',
+                steps: [
+                    {
+                        icon: '🤔',
+                        title: 'Understanding the Question',
+                        thought: 'User wants to know best-selling products. I need transaction and product data.',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🔍',
+                        title: 'Querying Transaction Data',
+                        thought: 'Getting all transactions to count product sales',
+                        tool: 'query_governed_data(table="transactions")',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🛍️',
+                        title: 'Querying Product Catalog',
+                        thought: 'Getting product details to enrich the results',
+                        tool: 'query_governed_data(table="products")',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🔒',
+                        title: 'Quality Validation',
+                        thought: 'Both datasets passed trust gate. Quality scores: transactions (92%), products (98%)',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '📊',
+                        title: 'Analyzing Sales',
+                        thought: 'Counting sales per product, joining with product names...',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '✅',
+                        title: 'Presenting Results',
+                        thought: 'Top sellers: Widget Pro (4 sales), Gadget Basic (3 sales), Tool Master (3 sales)',
+                        status: 'complete'
+                    }
+                ]
+            },
+            'data-join': {
+                title: 'Multi-Table Join',
+                question: 'Show me customers and their recent purchases',
+                steps: [
+                    {
+                        icon: '🤔',
+                        title: 'Planning the Join',
+                        thought: 'Need to join customers with transactions using customer_id as the key',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '👥',
+                        title: 'Fetching Customers',
+                        thought: 'Getting customer data with names, emails, regions',
+                        tool: 'query_governed_data(table="customers_good")',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '💳',
+                        title: 'Fetching Transactions',
+                        thought: 'Getting transaction history with amounts and dates',
+                        tool: 'query_governed_data(table="transactions")',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🔒',
+                        title: 'Governance Check',
+                        thought: 'All data passed quality gates. Safe to join and present.',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '🔗',
+                        title: 'Joining Data',
+                        thought: 'Matching customers to their transactions via customer_id...',
+                        status: 'thinking'
+                    },
+                    {
+                        icon: '✅',
+                        title: 'Presenting Results',
+                        thought: 'Alice Johnson: 3 purchases ($875.50), Bob Smith: 2 purchases ($1,000.25), etc.',
+                        status: 'complete'
+                    }
+                ]
+            }
+        };
+        
+        function selectScenario(id) {
+            selectedScenario = id;
+            document.querySelectorAll('.scenario-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.closest('.scenario-btn').classList.add('active');
+        }
+        
+        async function runScenario() {
+            if (!selectedScenario) {
+                alert('Please select a scenario first');
+                return;
+            }
+            
+            const scenario = scenarios[selectedScenario];
+            const container = document.getElementById('reasoning-steps');
+            container.innerHTML = '';
+            
+            // Show question
+            container.innerHTML = `
+                <div style="background: #e7eaff; padding: 20px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #667eea;">
+                    <strong style="color: #667eea;">👤 User Question:</strong>
+                    <p style="margin-top: 10px; color: #333;">"${scenario.question}"</p>
+                </div>
+            `;
+            
+            // Animate through steps
+            for (let i = 0; i < scenario.steps.length; i++) {
+                const step = scenario.steps[i];
+                
+                // Highlight architecture components
+                highlightComponent(i);
+                
+                await new Promise(resolve => setTimeout(resolve, 800));
+                
+                const stepDiv = document.createElement('div');
+                stepDiv.className = 'reasoning-step active';
+                stepDiv.innerHTML = `
+                    <div class="step-header">
+                        <div class="step-icon">${step.icon}</div>
+                        <div class="step-title">${step.title}</div>
+                        <div class="step-status ${step.status}">${step.status === 'complete' ? '✓ Complete' : '⏳ Thinking...'}</div>
+                    </div>
+                    <div class="step-content">
+                        <div class="thought-bubble">💭 ${step.thought}</div>
+                        ${step.tool ? `<div class="tool-call"><span class="tool-name">Tool Call:</span> ${step.tool}</div>` : ''}
+                    </div>
+                `;
+                
+                container.appendChild(stepDiv);
+                stepDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                
+                stepDiv.classList.remove('active');
+            }
+            
+            resetArchitecture();
+        }
+        
+        function highlightComponent(stepIndex) {
+            // Reset all
+            ['agent-box', 'mcp-box', 'orch-box', 'athena-box', 'glue-box', 's3-box'].forEach(id => {
+                document.getElementById(id).classList.remove('active');
+            });
+            ['arrow-agent', 'arrow-mcp', 'arrow-orch'].forEach(id => {
+                document.getElementById(id).classList.remove('active');
+            });
+            
+            // Highlight based on step
+            if (stepIndex <= 1) {
+                document.getElementById('agent-box').classList.add('active');
+            } else if (stepIndex <= 3) {
+                document.getElementById('agent-box').classList.add('active');
+                document.getElementById('arrow-agent').classList.add('active');
+                document.getElementById('mcp-box').classList.add('active');
+            } else if (stepIndex <= 4) {
+                document.getElementById('mcp-box').classList.add('active');
+                document.getElementById('arrow-mcp').classList.add('active');
+                document.getElementById('orch-box').classList.add('active');
+            } else {
+                document.getElementById('orch-box').classList.add('active');
+                document.getElementById('arrow-orch').classList.add('active');
+                document.getElementById('athena-box').classList.add('active');
+                document.getElementById('glue-box').classList.add('active');
+                document.getElementById('s3-box').classList.add('active');
+            }
+        }
+        
+        function resetArchitecture() {
+            setTimeout(() => {
+                ['agent-box', 'mcp-box', 'orch-box', 'athena-box', 'glue-box', 's3-box'].forEach(id => {
+                    document.getElementById(id).classList.remove('active');
+                });
+                ['arrow-agent', 'arrow-mcp', 'arrow-orch'].forEach(id => {
+                    document.getElementById(id).classList.remove('active');
+                });
+            }, 2000);
+        }
+    </script>
+</body>
+</html>

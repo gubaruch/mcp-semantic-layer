@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Governed-Truth MCP Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            color: #667eea;
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .stat-card h3 {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+        
+        .stat-card .value {
+            color: #667eea;
+            font-size: 32px;
+            font-weight: bold;
+        }
+        
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+        }
+        
+        .panel {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .panel h2 {
+            color: #333;
+            font-size: 20px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .table-list {
+            list-style: none;
+        }
+        
+        .table-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 4px solid transparent;
+        }
+        
+        .table-item:hover {
+            background: #e9ecef;
+            border-left-color: #667eea;
+        }
+        
+        .table-item.active {
+            background: #e7eaff;
+            border-left-color: #667eea;
+        }
+        
+        .table-item .name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .table-item .meta {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .quality-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        
+        .quality-high {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .quality-low {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .query-builder {
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+        
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .flow-visualization {
+            margin: 20px 0;
+        }
+        
+        .flow-step {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #e0e0e0;
+        }
+        
+        .flow-step.running {
+            border-left-color: #ffc107;
+            background: #fff8e1;
+        }
+        
+        .flow-step.completed {
+            border-left-color: #28a745;
+            background: #d4edda;
+        }
+        
+        .flow-step.failed {
+            border-left-color: #dc3545;
+            background: #f8d7da;
+        }
+        
+        .flow-step .icon {
+            font-size: 24px;
+            margin-right: 15px;
+        }
+        
+        .flow-step .content {
+            flex: 1;
+        }
+        
+        .flow-step .title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .flow-step .details {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .results-table th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+        }
+        
+        .results-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .results-table tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        /* Architecture Diagram Styles */
+        .architecture-diagram {
+            padding: 30px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 12px;
+            position: relative;
+        }
+        
+        .arch-layer {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .aws-layer {
+            background: rgba(255, 153, 0, 0.1);
+            padding: 20px;
+            border-radius: 8px;
+            border: 2px dashed #ff9900;
+        }
+        
+        .arch-component {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            min-width: 200px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+            position: relative;
+        }
+        
+        .arch-component.active {
+            transform: scale(1.05);
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+            border: 3px solid #667eea;
+        }
+        
+        .arch-component.client {
+            border-left: 4px solid #667eea;
+        }
+        
+        .arch-component.server {
+            border-left: 4px solid #764ba2;
+        }
+        
+        .arch-component.orchestrator {
+            border-left: 4px solid #f093fb;
+        }
+        
+        .arch-component.aws {
+            border-left: 4px solid #ff9900;
+        }
+        
+        .comp-icon {
+            font-size: 36px;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        
+        .comp-title {
+            font-weight: 700;
+            font-size: 16px;
+            color: #333;
+            text-align: center;
+            margin-bottom: 5px;
+        }
+        
+        .comp-subtitle {
+            font-size: 12px;
+            color: #666;
+            text-align: center;
+        }
+        
+        .comp-details {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+        }
+        
+        .detail-item {
+            font-size: 11px;
+            color: #666;
+            padding: 5px 0;
+            display: flex;
+            align-items: center;
+        }
+        
+        .detail-item::before {
+            content: "→";
+            margin-right: 8px;
+            color: #667eea;
+            font-weight: bold;
+        }
+        
+        .arch-arrow {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 10px 0;
+        }
+        
+        .arrow-line {
+            width: 3px;
+            height: 40px;
+            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+            position: relative;
+        }
+        
+        .arrow-line::after {
+            content: "▼";
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #764ba2;
+            font-size: 20px;
+        }
+        
+        .arrow-label {
+            font-size: 12px;
+            color: #667eea;
+            font-weight: 600;
+            margin-top: 5px;
+            background: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .arch-arrow.active .arrow-line {
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .trust-gate {
+            position: absolute;
+            right: 30px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: white;
+            border: 3px solid #28a745;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            min-width: 180px;
+        }
+        
+        .trust-gate.blocking {
+            border-color: #dc3545;
+            animation: shake 0.5s;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateY(-50%) translateX(0); }
+            25% { transform: translateY(-50%) translateX(-5px); }
+            75% { transform: translateY(-50%) translateX(5px); }
+        }
+        
+        .gate-icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        
+        .gate-title {
+            font-weight: 700;
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .gate-subtitle {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        .gate-status {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .gate-status.blocking {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔒 Governed-Truth MCP Dashboard</h1>
+            <p>Interactive data governance and query execution visualization</p>
+            <div style="margin-top: 15px;">
+                <a href="/agent" style="display: inline-block; padding: 10px 20px; background: #ff6b6b; color: white; text-decoration: none; border-radius: 6px; font-weight: 600;">
+                    🤖 View AI Agent Reasoning Demo
+                </a>
+            </div>
+        </div>
+        
+        <div class="stats-grid" id="stats">
+            <div class="stat-card">
+                <h3>Total Tables</h3>
+                <div class="value">-</div>
+            </div>
+            <div class="stat-card">
+                <h3>Total Records</h3>
+                <div class="value">-</div>
+            </div>
+            <div class="stat-card">
+                <h3>Queries Executed</h3>
+                <div class="value" id="query-count">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Avg Query Time</h3>
+                <div class="value" id="avg-time">-</div>
+            </div>
+        </div>
+        
+        <div class="panel" style="margin-bottom: 20px;">
+            <h2>🏗️ Architecture Flow</h2>
+            <div class="architecture-diagram" id="architecture">
+                <div class="arch-layer">
+                    <div class="arch-component client" id="comp-client">
+                        <div class="comp-icon">💻</div>
+                        <div class="comp-title">MCP Client</div>
+                        <div class="comp-subtitle">Kiro / Claude</div>
+                    </div>
+                </div>
+                
+                <div class="arch-arrow" id="arrow-1">
+                    <div class="arrow-line"></div>
+                    <div class="arrow-label">JSON-RPC Request</div>
+                </div>
+                
+                <div class="arch-layer">
+                    <div class="arch-component server" id="comp-server">
+                        <div class="comp-icon">🔧</div>
+                        <div class="comp-title">MCP Server</div>
+                        <div class="comp-subtitle">server.py</div>
+                    </div>
+                </div>
+                
+                <div class="arch-arrow" id="arrow-2">
+                    <div class="arrow-line"></div>
+                    <div class="arrow-label">Python Call</div>
+                </div>
+                
+                <div class="arch-layer">
+                    <div class="arch-component orchestrator" id="comp-orchestrator">
+                        <div class="comp-icon">⚙️</div>
+                        <div class="comp-title">Orchestrator</div>
+                        <div class="comp-subtitle">orchestrator.py</div>
+                        <div class="comp-details">
+                            <div class="detail-item">1. Verify Subscription</div>
+                            <div class="detail-item">2. Check Data Quality</div>
+                            <div class="detail-item">3. Build SQL Query</div>
+                            <div class="detail-item">4. Execute & Parse</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="arch-arrow" id="arrow-3">
+                    <div class="arrow-line"></div>
+                    <div class="arrow-label">boto3 SDK Calls</div>
+                </div>
+                
+                <div class="arch-layer aws-layer">
+                    <div class="arch-component aws" id="comp-athena">
+                        <div class="comp-icon">🔍</div>
+                        <div class="comp-title">AWS Athena</div>
+                        <div class="comp-subtitle">Query Engine</div>
+                    </div>
+                    <div class="arch-component aws" id="comp-glue">
+                        <div class="comp-icon">📊</div>
+                        <div class="comp-title">AWS Glue</div>
+                        <div class="comp-subtitle">Metadata & DQ</div>
+                    </div>
+                    <div class="arch-component aws" id="comp-s3">
+                        <div class="comp-icon">🗄️</div>
+                        <div class="comp-title">AWS S3</div>
+                        <div class="comp-subtitle">Data Storage</div>
+                    </div>
+                </div>
+                
+                <div class="trust-gate" id="trust-gate">
+                    <div class="gate-icon">🔒</div>
+                    <div class="gate-title">TRUST GATE</div>
+                    <div class="gate-subtitle">Quality Threshold: 0.85</div>
+                    <div class="gate-status" id="gate-status">Monitoring...</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="main-grid">
+            <div class="panel">
+                <h2>📊 Available Tables</h2>
+                <ul class="table-list" id="table-list">
+                    <li class="empty-state">
+                        <div class="icon">⏳</div>
+                        <div>Loading tables...</div>
+                    </li>
+                </ul>
+            </div>
+            
+            <div class="panel">
+                <h2>🔍 Query Builder</h2>
+                
+                <div class="query-builder">
+                    <div class="form-group">
+                        <label>Selected Table</label>
+                        <input type="text" id="selected-table" readonly placeholder="Select a table from the left">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Filter Column (Optional)</label>
+                        <select id="filter-column">
+                            <option value="">No filter</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Filter Value</label>
+                        <input type="text" id="filter-value" placeholder="Enter filter value">
+                    </div>
+                    
+                    <button class="btn btn-primary" id="execute-btn" disabled>
+                        Execute Query
+                    </button>
+                </div>
+                
+                <div class="flow-visualization" id="flow" style="display: none;">
+                    <h3 style="margin-bottom: 15px;">Execution Flow</h3>
+                    <div id="flow-steps"></div>
+                </div>
+                
+                <div id="results-container"></div>
+            </div>
+        </div>
+        
+        <!-- Agent Chat Panel -->
+        <div class="panel" style="margin-top: 20px;">
+            <h2>🤖 Ask the AI Agent</h2>
+            <p style="color: #666; font-size: 14px; margin-bottom: 15px;">
+                Ask questions in natural language. The agent will use MCP tools to query governed data.
+            </p>
+            
+            <div style="margin-bottom: 15px;">
+                <input type="text" id="agent-question" placeholder="e.g., What are the top 3 customers by revenue?" 
+                       style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 6px; font-size: 14px;">
+            </div>
+            
+            <button class="btn btn-primary" id="ask-agent-btn" onclick="askAgent()">
+                Ask Agent
+            </button>
+            
+            <div id="agent-response" style="margin-top: 20px; display: none;">
+                <h3 style="margin-bottom: 15px;">Agent Reasoning:</h3>
+                <div id="agent-steps"></div>
+                
+                <div id="agent-answer" style="margin-top: 20px; padding: 20px; background: #e7eaff; border-radius: 8px; border-left: 4px solid #667eea;">
+                    <strong style="color: #667eea;">Final Answer:</strong>
+                    <div id="answer-text" style="margin-top: 10px; color: #333; line-height: 1.6;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let selectedTable = null;
+        let queryCount = 0;
+        let totalTime = 0;
+        
+        // Load tables
+        async function loadTables() {
+            try {
+                const response = await fetch('/api/tables');
+                const data = await response.json();
+                
+                if (data.success) {
+                    const tableList = document.getElementById('table-list');
+                    tableList.innerHTML = '';
+                    
+                    data.tables.forEach(table => {
+                        const li = document.createElement('li');
+                        li.className = 'table-item';
+                        
+                        const qualityClass = table.name.includes('bad') ? 'quality-low' : 'quality-high';
+                        const qualityText = table.name.includes('bad') ? 'Low Quality' : 'High Quality';
+                        
+                        li.innerHTML = `
+                            <div class="name">
+                                ${table.name}
+                                <span class="quality-badge ${qualityClass}">${qualityText}</span>
+                            </div>
+                            <div class="meta">${table.columns.length} columns</div>
+                        `;
+                        
+                        li.onclick = () => selectTable(table, li);
+                        tableList.appendChild(li);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading tables:', error);
+            }
+        }
+        
+        // Select table
+        function selectTable(table, element) {
+            // Update UI
+            document.querySelectorAll('.table-item').forEach(el => el.classList.remove('active'));
+            element.classList.add('active');
+            
+            selectedTable = table;
+            document.getElementById('selected-table').value = table.name;
+            document.getElementById('execute-btn').disabled = false;
+            
+            // Populate filter columns
+            const filterColumn = document.getElementById('filter-column');
+            filterColumn.innerHTML = '<option value="">No filter</option>';
+            table.columns.forEach(col => {
+                const option = document.createElement('option');
+                option.value = col;
+                option.textContent = col;
+                filterColumn.appendChild(option);
+            });
+            
+            // Clear previous results
+            document.getElementById('results-container').innerHTML = '';
+            document.getElementById('flow').style.display = 'none';
+        }
+        
+        // Execute query
+        document.getElementById('execute-btn').onclick = async function() {
+            if (!selectedTable) return;
+            
+            const button = this;
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner"></span>Executing...';
+            
+            const filterColumn = document.getElementById('filter-column').value;
+            const filterValue = document.getElementById('filter-value').value;
+            
+            const filters = [];
+            if (filterColumn && filterValue) {
+                filters.push({
+                    column: filterColumn,
+                    operator: '=',
+                    value: filterValue
+                });
+            }
+            
+            // Show flow
+            document.getElementById('flow').style.display = 'block';
+            document.getElementById('flow-steps').innerHTML = '';
+            
+            // Animate architecture flow
+            animateArchitectureFlow();
+            
+            try {
+                const response = await fetch('/api/query', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        table: selectedTable.name,
+                        filters: filters
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Update stats
+                    queryCount++;
+                    totalTime += data.execution_time_ms;
+                    document.getElementById('query-count').textContent = queryCount;
+                    document.getElementById('avg-time').textContent = Math.round(totalTime / queryCount) + 'ms';
+                    
+                    // Show flow steps
+                    displayFlowSteps(data.steps);
+                    
+                    // Show results
+                    displayResults(data.data, data.execution_time_ms);
+                    
+                    // Update trust gate
+                    updateTrustGate(true, selectedTable.name);
+                } else {
+                    alert('Query failed: ' + data.error);
+                    updateTrustGate(false, selectedTable.name);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+                updateTrustGate(false, selectedTable.name);
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Execute Query';
+                resetArchitectureFlow();
+            }
+        };
+        
+        // Animate architecture flow
+        async function animateArchitectureFlow() {
+            const components = ['comp-client', 'comp-server', 'comp-orchestrator', 'comp-athena', 'comp-glue', 'comp-s3'];
+            const arrows = ['arrow-1', 'arrow-2', 'arrow-3'];
+            
+            // Reset
+            components.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('active');
+            });
+            arrows.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('active');
+            });
+            
+            // Animate sequence
+            const sequence = [
+                { component: 'comp-client', delay: 0 },
+                { arrow: 'arrow-1', delay: 300 },
+                { component: 'comp-server', delay: 600 },
+                { arrow: 'arrow-2', delay: 900 },
+                { component: 'comp-orchestrator', delay: 1200 },
+                { arrow: 'arrow-3', delay: 1500 },
+                { component: 'comp-athena', delay: 1800 },
+                { component: 'comp-glue', delay: 2000 },
+                { component: 'comp-s3', delay: 2200 }
+            ];
+            
+            for (const item of sequence) {
+                await new Promise(resolve => setTimeout(resolve, item.delay));
+                if (item.component) {
+                    const el = document.getElementById(item.component);
+                    if (el) el.classList.add('active');
+                }
+                if (item.arrow) {
+                    const el = document.getElementById(item.arrow);
+                    if (el) el.classList.add('active');
+                }
+            }
+        }
+        
+        function resetArchitectureFlow() {
+            setTimeout(() => {
+                const components = ['comp-client', 'comp-server', 'comp-orchestrator', 'comp-athena', 'comp-glue', 'comp-s3'];
+                const arrows = ['arrow-1', 'arrow-2', 'arrow-3'];
+                
+                components.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.remove('active');
+                });
+                arrows.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.remove('active');
+                });
+            }, 1000);
+        }
+        
+        function updateTrustGate(passed, tableName) {
+            const gate = document.getElementById('trust-gate');
+            const status = document.getElementById('gate-status');
+            
+            if (tableName && tableName.includes('bad')) {
+                gate.classList.add('blocking');
+                status.classList.add('blocking');
+                status.textContent = '❌ BLOCKED';
+                gate.querySelector('.gate-icon').textContent = '🚫';
+            } else {
+                gate.classList.remove('blocking');
+                status.classList.remove('blocking');
+                status.textContent = '✅ PASSED';
+                gate.querySelector('.gate-icon').textContent = '🔒';
+            }
+            
+            setTimeout(() => {
+                gate.classList.remove('blocking');
+            }, 2000);
+        }
+        
+        // Display flow steps
+        function displayFlowSteps(steps) {
+            const container = document.getElementById('flow-steps');
+            container.innerHTML = '';
+            
+            steps.forEach(step => {
+                const div = document.createElement('div');
+                div.className = `flow-step ${step.status}`;
+                
+                const icons = {
+                    running: '⏳',
+                    completed: '✅',
+                    failed: '❌'
+                };
+                
+                let details = '';
+                if (step.details) {
+                    if (step.details.query) {
+                        details = `<code>${step.details.query}</code>`;
+                    } else if (step.details.execution_time_ms) {
+                        details = `Completed in ${step.details.execution_time_ms}ms`;
+                    } else if (step.details.row_count !== undefined) {
+                        details = `Retrieved ${step.details.row_count} rows`;
+                    }
+                }
+                
+                div.innerHTML = `
+                    <div class="icon">${icons[step.status]}</div>
+                    <div class="content">
+                        <div class="title">Step ${step.step}: ${step.name}</div>
+                        <div class="details">${details}</div>
+                    </div>
+                `;
+                
+                container.appendChild(div);
+            });
+        }
+        
+        // Display results
+        function displayResults(data, execTime) {
+            const container = document.getElementById('results-container');
+            
+            if (data.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="icon">📭</div><div>No results found</div></div>';
+                return;
+            }
+            
+            const columns = Object.keys(data[0]);
+            
+            let html = `
+                <h3 style="margin-top: 30px; margin-bottom: 15px;">
+                    Results (${data.length} rows in ${execTime}ms)
+                </h3>
+                <table class="results-table">
+                    <thead>
+                        <tr>${columns.map(col => `<th>${col}</th>`).join('')}</tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            data.forEach(row => {
+                html += '<tr>';
+                columns.forEach(col => {
+                    html += `<td>${row[col] || '-'}</td>`;
+                });
+                html += '</tr>';
+            });
+            
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+        
+        // Load stats
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const data = await response.json();
+                
+                if (data.success) {
+                    const stats = document.getElementById('stats');
+                    stats.children[0].querySelector('.value').textContent = Object.keys(data.stats.tables).length;
+                    stats.children[1].querySelector('.value').textContent = data.stats.total_records;
+                }
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+        
+        // Initialize
+        loadTables();
+        loadStats();
+        
+        // Agent interaction
+        async function askAgent() {
+            const question = document.getElementById('agent-question').value;
+            if (!question) {
+                alert('Please enter a question');
+                return;
+            }
+            
+            const button = document.getElementById('ask-agent-btn');
+            button.disabled = true;
+            button.textContent = '🤔 Agent thinking...';
+            
+            const responseDiv = document.getElementById('agent-response');
+            const stepsDiv = document.getElementById('agent-steps');
+            const answerDiv = document.getElementById('answer-text');
+            
+            responseDiv.style.display = 'block';
+            stepsDiv.innerHTML = '<div style="text-align: center; padding: 20px;"><div class="spinner"></div> Agent is thinking...</div>';
+            answerDiv.textContent = '';
+            
+            try {
+                const response = await fetch('/api/agent/ask', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({question: question})
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Display reasoning steps
+                    stepsDiv.innerHTML = '';
+                    data.reasoning_steps.forEach(step => {
+                        const stepDiv = document.createElement('div');
+                        stepDiv.style.cssText = 'margin-bottom: 15px; padding: 15px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #667eea;';
+                        
+                        let icon = '💭';
+                        let title = 'Thinking';
+                        
+                        if (step.type === 'reasoning') {
+                            icon = '🧠';
+                            title = 'Reasoning';
+                        } else if (step.type === 'tool_call') {
+                            icon = '🔧';
+                            title = `Tool Call: ${step.tool}`;
+                        } else if (step.type === 'tool_result') {
+                            icon = step.success ? '✅' : '❌';
+                            title = step.success ? 'Tool Result' : 'Tool Error';
+                        }
+                        
+                        stepDiv.innerHTML = `
+                            <div style="display: flex; align-items: center; margin-bottom: 8px;">
+                                <span style="font-size: 20px; margin-right: 10px;">${icon}</span>
+                                <strong style="color: #333;">${title}</strong>
+                            </div>
+                            <div style="color: #666; font-size: 14px;">${step.message || JSON.stringify(step.input || '')}</div>
+                        `;
+                        
+                        stepsDiv.appendChild(stepDiv);
+                    });
+                    
+                    // Display final answer
+                    answerDiv.textContent = data.answer;
+                } else {
+                    stepsDiv.innerHTML = `<div style="color: #dc3545;">Error: ${data.error}</div>`;
+                }
+            } catch (error) {
+                stepsDiv.innerHTML = `<div style="color: #dc3545;">Error: ${error.message}</div>`;
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Ask Agent';
+            }
+        }
+        
+        // Allow Enter key to submit
+        document.getElementById('agent-question').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                askAgent();
+            }
+        });
+    </script>
+</body>
+</html>

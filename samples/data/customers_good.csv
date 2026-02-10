@@ -1,0 +1,11 @@
+customer_id,email,full_name,region,signup_date,account_status,lifetime_value
+C001,alice.johnson@example.com,Alice Johnson,US-EAST,2023-01-15,ACTIVE,15420.50
+C002,bob.smith@example.com,Bob Smith,US-WEST,2023-02-20,ACTIVE,8750.25
+C003,carol.williams@example.com,Carol Williams,EU-WEST,2023-03-10,ACTIVE,22100.00
+C004,david.brown@example.com,David Brown,US-EAST,2023-04-05,ACTIVE,5200.75
+C005,eva.martinez@example.com,Eva Martinez,US-WEST,2023-05-12,ACTIVE,18900.30
+C006,frank.garcia@example.com,Frank Garcia,EU-WEST,2023-06-18,ACTIVE,12400.00
+C007,grace.lee@example.com,Grace Lee,APAC,2023-07-22,ACTIVE,9800.50
+C008,henry.wilson@example.com,Henry Wilson,US-EAST,2023-08-30,ACTIVE,16750.25
+C009,iris.taylor@example.com,Iris Taylor,EU-WEST,2023-09-14,ACTIVE,7200.00
+C010,jack.anderson@example.com,Jack Anderson,APAC,2023-10-08,ACTIVE,11500.75
