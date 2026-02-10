@@ -55,3 +55,8 @@ htmlcov/
 # Temporary files
 *.tmp
 *.bak
+
+# Customer metadata (confidential)
+*_USE_CASE.md
+*_CUSTOMER*.md
+ERICSSON*.md
