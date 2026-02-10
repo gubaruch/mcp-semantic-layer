@@ -1,256 +1,317 @@
-# AWS Governed-Truth MCP Server
+# MCP Semantic Layer Extension
 
-A **Logic-First** MCP server that prevents Agentic Hallucination by merging Business Intent (DataZone) with Physical Truth (Glue).
+The first formal **Model Context Protocol (MCP) extension for semantic layers** - standardizing how AI agents discover, validate, and query governed data with built-in quality gates.
 
-## Core Principles
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![MCP Compatible](https://img.shields.io/badge/MCP-v1.0+-green.svg)](https://modelcontextprotocol.io)
 
-1. **Atomic Truth:** Tools never return raw data without accompanying metadata from DataZone and Glue
-2. **Trust Gate:** If Glue Data Quality Score < 0.85, the tool returns an `UNSAFE_DATA` exception
-3. **Headless Logic:** Structured JSON output for LLM reasoning (no UI)
-4. **AWS Native:** Uses only boto3 for DataZone, Glue, and Athena
+## 🎯 What is This?
 
-## Installation
+Just as [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/) extended MCP with UI capabilities, this project extends MCP with **semantic layer capabilities** - enabling AI agents to:
+
+- 🔍 **Discover data by business terms** (not technical names)
+- 🛡️ **Validate quality before querying** (trust gates)
+- 🤝 **Find relationships automatically** (FK + semantic)
+- 📊 **Access unified data** (structured + unstructured)
+- 🎯 **Get query templates** (never execute directly)
+
+## 🚀 Quick Start
 
 ```bash
+# 1. Install
 pip install -r requirements.txt
-cp .env.example .env
-# Edit .env with your AWS configuration
+
+# 2. Configure AWS
+export AWS_REGION=us-east-1
+export GLUE_CATALOG_ID=123456789012
+export S3_BUCKET=my-semantic-layer-bucket
+export TRUST_THRESHOLD=0.85
+
+# 3. Run MCP Server
+python semantic_layer_server.py
+
+# 4. Test
+python test_semantic_server.py
 ```
 
-## Configuration
+See [QUICKSTART.md](QUICKSTART.md) for detailed setup.
 
-Create a `.env` file with:
+## 🏗️ Architecture
 
-```env
+This is a **protocol extension** with a **reference implementation**:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    MCP Protocol Extension                    │
+│  • Standard tool signatures (semantic/discover, etc.)       │
+│  • _meta.semantic response format                           │
+│  • Trust Gate primitive                                      │
+│  • Capability declaration                                    │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│              Reference Implementation (AWS)                  │
+│                                                              │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
+│  │   Discovery  │  │  Trust Gate  │  │ Relationships│     │
+│  │    Engine    │  │   Enforcer   │  │    Engine    │     │
+│  └──────────────┘  └──────────────┘  └──────────────┘     │
+│                                                              │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │         Backend Abstraction Layer                     │  │
+│  │  (IStructuredDataHandler, IUnstructuredDataHandler)  │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                              │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
+│  │  AWS Glue    │  │   Amazon S3  │  │  Textract/   │     │
+│  │ Data Catalog │  │   + Docs     │  │  Comprehend  │     │
+│  └──────────────┘  └──────────────┘  └──────────────┘     │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## ✨ Core Principles
+
+1. **Protocol-Level Governance**: Trust gates are part of the protocol, not application logic
+2. **Business-First API**: Agents search by business terms ("customer revenue"), not technical names
+3. **Backend Agnostic**: Clean abstraction layer - AWS is reference, works with any backend
+4. **Never Execute**: Semantic layer returns templates/plans, never executes queries
+5. **Unified Data Model**: Structured (tables) + Unstructured (documents) in one API
+
+## 🛠️ Standard Tools
+
+The extension defines 6 standard tools that all semantic layer implementations should provide:
+
+### 1. `semantic/discover`
+Discover assets by business terms, not technical names.
+
+```python
+{
+  "search_query": "customer revenue",
+  "glossary_terms": ["customer", "revenue"],
+  "min_quality_score": 0.85
+}
+```
+
+### 2. `semantic/validate`
+Trust gate validation before querying.
+
+```python
+{
+  "asset_id": "sales_db.customer_orders",
+  "operation": "read"
+}
+```
+
+### 3. `semantic/get_metadata`
+Complete business metadata for an asset.
+
+```python
+{
+  "asset_id": "sales_db.customer_orders",
+  "include_lineage": true
+}
+```
+
+### 4. `semantic/query_template`
+Get query template with business context (never executes).
+
+```python
+{
+  "asset_id": "sales_db.customer_orders",
+  "columns": ["customer_id", "total_amount"],
+  "include_related": true
+}
+```
+
+### 5. `semantic/discover_relationships`
+Find relationships between assets (FK + semantic).
+
+```python
+{
+  "asset_id": "sales_db.customer_orders",
+  "relationship_types": ["foreign_key", "related_to"],
+  "max_depth": 2
+}
+```
+
+### 6. `semantic/search_unified`
+Search across structured and unstructured data.
+
+```python
+{
+  "query": "customer complaints",
+  "asset_types": ["table", "document"],
+  "include_relationships": true
+}
+```
+
+## 📊 What Makes This Special?
+
+### 1. Protocol Extension (Like MCP Apps)
+- Standard tool signatures
+- `_meta.semantic` response format
+- Capability declaration
+- Trust Gate primitive
+- Standard error codes
+
+### 2. Backend Agnostic
+Clean abstraction layer means:
+- Easy to add Snowflake, Databricks, dbt
+- Swap implementations without changing core
+- Test with mock backends
+
+### 3. Production Ready
+- Comprehensive error handling
+- Configuration management
+- Type hints everywhere
+- Full documentation
+- Test suite included
+
+### 4. Governance Native
+- Trust gate is protocol-level
+- Quality scores with every response
+- Corrective actions when blocked
+- Audit trail ready
+
+## 🎯 Use Cases
+
+### Prevent AI Hallucinations
+```
+Agent: "Show me customer revenue"
+Semantic Layer: "Found 2 assets, but 'old_customers' has 72% quality - BLOCKED"
+Agent: "Using 'customers_v2' instead (95% quality)"
+```
+
+### Business-First Discovery
+```
+Agent: "Find data about customer complaints"
+Semantic Layer: Returns both:
+  - complaints_table (structured)
+  - complaint_docs/ (unstructured)
+```
+
+### Automatic Relationships
+```
+Agent: "Get customer orders with product details"
+Semantic Layer: "Found FK relationship, here's the JOIN template"
+```
+
+## 📚 Documentation
+
+- [QUICKSTART.md](QUICKSTART.md) - 5-minute setup guide
+- [MCP_SEMANTIC_LAYER_EXTENSION.md](MCP_SEMANTIC_LAYER_EXTENSION.md) - Protocol specification
+- [semantic_layer/README.md](semantic_layer/README.md) - Implementation docs
+- [IMPLEMENTATION_COMPLETE.md](IMPLEMENTATION_COMPLETE.md) - What we built
+- [AWS_SUMMIT_ABSTRACT.md](AWS_SUMMIT_ABSTRACT.md) - Conference abstract
+
+## 🏗️ Project Structure
+
+```
+governed-truth-mcp/
+├── semantic_layer/              # Core implementation
+│   ├── models/                  # Data models
+│   │   ├── asset.py            # SemanticAsset, StructuredAsset, UnstructuredAsset
+│   │   ├── governance.py       # GovernanceMetadata, QualityRuleResult
+│   │   ├── relationship.py     # AssetRelationship, RelationshipGraph
+│   │   └── config.py           # SemanticLayerConfig
+│   ├── backend/                 # Abstraction layer
+│   │   └── interfaces.py       # IStructuredDataHandler, IUnstructuredDataHandler
+│   ├── aws/                     # AWS implementation
+│   │   ├── glue_handler.py     # Glue Data Catalog
+│   │   ├── s3_handler.py       # S3 + Textract + Comprehend
+│   │   └── relationship_handler.py  # Relationship discovery
+│   └── core/                    # Business logic
+│       ├── discovery.py        # AssetDiscoveryEngine
+│       ├── quality.py          # QualityAssessmentFramework
+│       ├── trust_gate.py       # TrustGateEnforcer
+│       ├── relationships.py    # RelationshipDiscoveryEngine
+│       └── search.py           # UnifiedSearchCoordinator
+├── semantic_layer_server.py    # MCP server
+├── test_semantic_server.py     # Test suite
+└── .kiro/specs/                # Specifications
+    └── mcp-semantic-extension/
+        ├── requirements.md     # Requirements
+        ├── design.md          # Design document
+        └── tasks.md           # Implementation tasks
+```
+
+## 🔧 Configuration
+
+Environment variables:
+
+```bash
+# AWS Configuration
 AWS_REGION=us-east-1
-DATAZONE_DOMAIN_ID=dzd_xxxxxxxxxx
-ATHENA_WORKGROUP=primary
-ATHENA_OUTPUT_LOCATION=s3://your-bucket/athena-results/
-TRUST_GATE_THRESHOLD=0.85
+GLUE_CATALOG_ID=123456789012
+S3_BUCKET=my-semantic-layer-bucket
+
+# Semantic Layer Configuration
+TRUST_THRESHOLD=0.85
+ENABLE_VECTOR_SEARCH=false
+LOG_LEVEL=INFO
 ```
 
-## Tools
-
-### `query_governed_data`
-
-Query data from a governed DataZone asset with full validation pipeline:
-
-1. Verifies DataZone subscription authorization
-2. Checks Glue Data Quality score meets threshold
-3. Returns data with full business context
-
-**Input:**
-- `asset_id`: DataZone asset identifier
-- `filters`: Optional list of filter conditions
-
-**Output:** Data + asset context + quality assessment
-
-### `get_asset_context`
-
-Search DataZone for assets and retrieve business context:
-
-- Business descriptions and owners
-- Glossary terms
-- Usage tips
-
-**Input:**
-- `search_query`: Text to search
-- `max_results`: Maximum results (default: 10)
-
-### `check_data_quality`
-
-Pre-flight check of data quality without querying:
-
-- Overall quality score
-- Individual rule results
-- Pass/fail status against threshold
-
-### `get_subscription_status`
-
-Check DataZone subscription authorization:
-
-- Verify access before querying
-- Get corrective action if not subscribed
-
-## Error Handling
-
-All errors return structured JSON with:
-
-```json
-{
-  "error": true,
-  "error_code": "UNSAFE_DATA",
-  "message": "Data quality score (0.72) is below trust threshold (0.85)",
-  "quality_score": 0.72,
-  "failed_rules": [...],
-  "corrective_action": "Review and remediate data quality issues..."
-}
-```
-
-## Running the Server
-
-### MCP Server
+## 🧪 Testing
 
 ```bash
-python server.py
+# Run all tests
+python test_semantic_server.py
+
+# Test specific tool
+python -c "from test_semantic_server import *; test_semantic_discover()"
+
+# Test with mock backend (no AWS required)
+MOCK_BACKEND=true python test_semantic_server.py
 ```
 
-Or with MCP:
+## 🚀 Deployment
 
+### Local Development
 ```bash
-mcp run server.py
+python semantic_layer_server.py
 ```
 
-### Interactive Web UI (Recommended for Testing)
-
-**Agent Flow UI** - See the complete end-to-end workflow:
-
+### Docker
 ```bash
-python dashboard/agent_flow_ui.py
+docker build -t semantic-layer-mcp .
+docker run -e AWS_REGION=us-east-1 semantic-layer-mcp
 ```
 
-Then open http://localhost:5002
+### AWS Lambda (coming soon)
+Deploy as Lambda function for serverless operation.
 
-This UI shows:
-1. 🤖 Agent analyzes question
-2. 🔍 Semantic Layer: Discover assets
-3. 🎯 Agent selects best asset
-4. 🔒 Semantic Layer: Trust Gate validation
-5. 📝 Semantic Layer: Get SQL template
-6. ⚡ AWS Data Processing: Execute query
-7. 🎨 Agent: Combine results with business context
-8. ✅ Agent: Return governed results
+## 🤝 Contributing
 
-See [dashboard/README.md](dashboard/README.md) for more details.
+This is a reference implementation of the MCP Semantic Layer Extension. Contributions welcome:
 
-## Architecture
+1. Additional backend implementations (Snowflake, Databricks, dbt)
+2. Enhanced relationship discovery algorithms
+3. Vector embedding support
+4. Performance optimizations
+5. Additional quality metrics
 
-```
-┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│   MCP Client    │────▶│  server.py       │────▶│ orchestrator.py │
-│   (Claude)      │◀────│  (FastMCP tools) │◀────│ (Business Logic)│
-└─────────────────┘     └──────────────────┘     └────────┬────────┘
-                                                          │
-                        ┌─────────────────────────────────┼─────────────────────────────────┐
-                        │                                 │                                 │
-                        ▼                                 ▼                                 ▼
-               ┌─────────────────┐             ┌─────────────────┐             ┌─────────────────┐
-               │  AWS DataZone   │             │   AWS Glue      │             │   AWS Athena    │
-               │  (Business      │             │   (Data Quality │             │   (Query        │
-               │   Context)      │             │    Scores)      │             │    Execution)   │
-               └─────────────────┘             └─────────────────┘             └─────────────────┘
-```
+## 📄 License
 
-## IAM Permissions Required
+MIT License - see [LICENSE](LICENSE) file
 
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "datazone:GetAsset",
-        "datazone:ListSubscriptions",
-        "datazone:GetTimeSeriesDataPoint",
-        "datazone:Search"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": [
-        "athena:StartQueryExecution",
-        "athena:GetQueryExecution",
-        "athena:GetQueryResults"
-      ],
-      "Resource": "*"
-    },
-    {
-      "Effect": "Allow",
-      "Action": [
-        "s3:GetBucketLocation",
-        "s3:GetObject",
-        "s3:PutObject"
-      ],
-      "Resource": [
-        "arn:aws:s3:::your-athena-results-bucket",
-        "arn:aws:s3:::your-athena-results-bucket/*"
-      ]
-    }
-  ]
-}
-```
+## 🎤 Presentations
 
-## Demo Deployment
+- **AWS Tel Aviv Summit 2026**: "Governed AI: MCP Semantic Layer Extension for Trusted Data Access"
+- See [AWS_SUMMIT_ABSTRACT.md](AWS_SUMMIT_ABSTRACT.md) for details
 
-The `samples/` directory contains everything needed to deploy a complete end-to-end demo:
+## 🙏 Acknowledgments
 
-### Quick Start
+- [Model Context Protocol](https://modelcontextprotocol.io) - The foundation
+- [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/) - Inspiration for protocol extensions
+- AWS Glue, DataZone, S3, Textract, Comprehend - Reference implementation
 
-```bash
-# Deploy infrastructure and sample data
-python samples/deploy.py --stack-name governed-truth-demo --region us-east-1
+## 📞 Contact
 
-# Run test scenarios with mock data (no AWS required)
-python samples/tests/test_scenarios.py --mock
+- GitHub Issues: For bugs and feature requests
+- Discussions: For questions and community support
 
-# Run test scenarios against live AWS
-python samples/tests/test_scenarios.py
-```
+---
 
-### Sample Data
-
-| Dataset | Description | Quality |
-|---------|-------------|---------|
-| `customers_good.csv` | Clean customer data | 95% (PASS) |
-| `customers_bad.csv` | Data with quality issues | 62% (FAIL) |
-| `transactions.csv` | Transaction records | 92% (PASS) |
-| `products.csv` | Product catalog | 98% (PASS) |
-
-### Infrastructure
-
-The CloudFormation template (`samples/infrastructure/cloudformation.yaml`) creates:
-
-- **S3 Buckets**: Data storage and Athena results
-- **Glue Database**: `governed_truth_db` with 4 tables
-- **Athena Workgroup**: Query execution environment
-- **IAM Role**: MCP server permissions
-
-### Data Quality Rulesets
-
-Pre-configured Glue DQ rules (`samples/infrastructure/glue_dq_rulesets.json`):
-
-- Completeness checks (no nulls in required fields)
-- Uniqueness checks (primary key validation)
-- Validity checks (enum values, date ranges)
-- Referential integrity (foreign key relationships)
-
-### Test Scenarios
-
-```bash
-# Individual scenarios
-python samples/tests/test_scenarios.py --scenario trust_gate_pass
-python samples/tests/test_scenarios.py --scenario trust_gate_fail
-python samples/tests/test_scenarios.py --scenario asset_discovery
-python samples/tests/test_scenarios.py --scenario atomic_truth
-```
-
-| Scenario | Description | Expected Result |
-|----------|-------------|-----------------|
-| `trust_gate_pass` | Query high-quality data | SUCCESS with data |
-| `trust_gate_fail` | Query low-quality data | BLOCKED with details |
-| `asset_discovery` | Search business context | Asset list returned |
-| `preflight_check` | Check quality before query | Quality scores |
-| `subscription` | Verify access rights | Authorization status |
-| `atomic_truth` | Full metadata demo | Data + context |
-
-### DataZone Setup (Manual)
-
-After CloudFormation deployment, manually configure DataZone:
-
-1. Create domain: `governed-truth-domain`
-2. Create project and add Glue data source
-3. Publish tables as assets
-4. Configure glossary terms
-5. Update `.env` with Domain ID
+**Built with ❤️ for the AI + Data Governance community**
