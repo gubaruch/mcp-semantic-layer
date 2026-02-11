@@ -7,6 +7,7 @@ from mcp.server.fastmcp import FastMCP
 from semantic_layer.models.config import SemanticLayerConfig
 from semantic_layer.models.asset import SemanticAsset
 from semantic_layer.aws.glue_handler import GlueStructuredHandler
+from semantic_layer.aws.datazone_handler import DataZoneEnhancedGlueHandler
 from semantic_layer.aws.s3_handler import S3UnstructuredHandler
 from semantic_layer.aws.relationship_handler import AWSRelationshipHandler
 from semantic_layer.core.discovery import AssetDiscoveryEngine
@@ -24,10 +25,18 @@ class SemanticLayerServer:
         self.mcp = FastMCP("semantic-layer")
         
         # Initialize backend handlers
-        self.structured_handler = GlueStructuredHandler(
-            catalog_id=config.glue_catalog_id,
-            region=config.aws_region
-        )
+        # Use DataZone-enhanced handler if domain ID provided, otherwise fallback to Glue
+        if config.datazone_domain_id:
+            self.structured_handler = DataZoneEnhancedGlueHandler(
+                catalog_id=config.glue_catalog_id,
+                region=config.aws_region,
+                datazone_domain_id=config.datazone_domain_id
+            )
+        else:
+            self.structured_handler = GlueStructuredHandler(
+                catalog_id=config.glue_catalog_id,
+                region=config.aws_region
+            )
         
         self.unstructured_handler = S3UnstructuredHandler(
             bucket=config.s3_bucket or "semantic-layer-docs",
