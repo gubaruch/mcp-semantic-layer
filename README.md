@@ -18,13 +18,16 @@ Just as [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-app
 
 ## 🚀 Quick Start
 
+### Option 1: With Amazon DataZone (Recommended for Production)
+
 ```bash
 # 1. Install
 pip install -r requirements.txt
 
-# 2. Configure AWS
+# 2. Configure AWS + DataZone
 export AWS_REGION=us-east-1
 export GLUE_CATALOG_ID=123456789012
+export DATAZONE_DOMAIN_ID=dzd_xxxxxxxxxxxxx
 export S3_BUCKET=my-semantic-layer-bucket
 export TRUST_THRESHOLD=0.85
 
@@ -35,7 +38,25 @@ python semantic_layer_server.py
 python test_semantic_server.py
 ```
 
-See [QUICKSTART.md](QUICKSTART.md) for detailed setup.
+See [DATAZONE_DEPLOYMENT_GUIDE.md](DATAZONE_DEPLOYMENT_GUIDE.md) for complete setup.
+
+### Option 2: Glue-Only (Quick Testing)
+
+```bash
+# 1. Install
+pip install -r requirements.txt
+
+# 2. Configure AWS (no DataZone)
+export AWS_REGION=us-east-1
+export GLUE_CATALOG_ID=123456789012
+export S3_BUCKET=my-semantic-layer-bucket
+export TRUST_THRESHOLD=0.85
+
+# 3. Run MCP Server
+python semantic_layer_server.py
+```
+
+See [AWS_DEPLOYMENT_GUIDE.md](AWS_DEPLOYMENT_GUIDE.md) for testing without DataZone.
 
 ## 🏗️ Architecture
 
@@ -65,11 +86,23 @@ This is a **protocol extension** with a **reference implementation**:
 │  └──────────────────────────────────────────────────────┘  │
 │                                                              │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
-│  │  AWS Glue    │  │   Amazon S3  │  │  Textract/   │     │
-│  │ Data Catalog │  │   + Docs     │  │  Comprehend  │     │
+│  │   DataZone   │  │  AWS Glue    │  │   Amazon S3  │     │
+│  │  (Business)  │  │ (Technical)  │  │   + Docs     │     │
 │  └──────────────┘  └──────────────┘  └──────────────┘     │
+│                                                              │
+│  ┌──────────────┐  ┌──────────────┐                        │
+│  │  Textract    │  │  Comprehend  │                        │
+│  │  (Extract)   │  │  (Entities)  │                        │
+│  └──────────────┘  └──────────────┘                        │
 └─────────────────────────────────────────────────────────────┘
 ```
+
+**Key AWS Services:**
+- **Amazon DataZone**: Business glossaries, governance, subscriptions (RECOMMENDED)
+- **AWS Glue Data Catalog**: Technical metadata, schema, partitions
+- **Amazon S3**: Document storage
+- **Amazon Textract**: PDF text extraction
+- **Amazon Comprehend**: Entity and topic extraction
 
 ## ✨ Core Principles
 
@@ -156,20 +189,28 @@ Search across structured and unstructured data.
 - Trust Gate primitive
 - Standard error codes
 
-### 2. Backend Agnostic
+### 2. Amazon DataZone Integration
+**Business context is first-class:**
+- Business glossaries with definitions
+- Business names (not just technical)
+- Subscription-based access control
+- Quality scores tracked over time
+- Data lineage and impact analysis
+
+### 3. Backend Agnostic
 Clean abstraction layer means:
 - Easy to add Snowflake, Databricks, dbt
 - Swap implementations without changing core
 - Test with mock backends
 
-### 3. Production Ready
+### 4. Production Ready
 - Comprehensive error handling
 - Configuration management
 - Type hints everywhere
 - Full documentation
 - Test suite included
 
-### 4. Governance Native
+### 5. Governance Native
 - Trust gate is protocol-level
 - Quality scores with every response
 - Corrective actions when blocked
@@ -200,11 +241,12 @@ Semantic Layer: "Found FK relationship, here's the JOIN template"
 
 ## 📚 Documentation
 
+- [DATAZONE_DEPLOYMENT_GUIDE.md](DATAZONE_DEPLOYMENT_GUIDE.md) - **Production deployment with DataZone** (RECOMMENDED)
+- [AWS_DEPLOYMENT_GUIDE.md](AWS_DEPLOYMENT_GUIDE.md) - Testing without DataZone
 - [QUICKSTART.md](QUICKSTART.md) - 5-minute setup guide
 - [MCP_SEMANTIC_LAYER_EXTENSION.md](MCP_SEMANTIC_LAYER_EXTENSION.md) - Protocol specification
 - [semantic_layer/README.md](semantic_layer/README.md) - Implementation docs
 - [IMPLEMENTATION_COMPLETE.md](IMPLEMENTATION_COMPLETE.md) - What we built
-- [AWS_SUMMIT_ABSTRACT.md](AWS_SUMMIT_ABSTRACT.md) - Conference abstract
 
 ## 🏗️ Project Structure
 
@@ -247,11 +289,16 @@ AWS_REGION=us-east-1
 GLUE_CATALOG_ID=123456789012
 S3_BUCKET=my-semantic-layer-bucket
 
+# Amazon DataZone (RECOMMENDED for production)
+DATAZONE_DOMAIN_ID=dzd_xxxxxxxxxxxxx
+
 # Semantic Layer Configuration
 TRUST_THRESHOLD=0.85
 ENABLE_VECTOR_SEARCH=false
 LOG_LEVEL=INFO
 ```
+
+**Note:** If `DATAZONE_DOMAIN_ID` is set, the semantic layer will use DataZone for business context, glossaries, and governance. Otherwise, it falls back to Glue-only mode.
 
 ## 🧪 Testing
 
