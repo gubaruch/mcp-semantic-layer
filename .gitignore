@@ -60,3 +60,9 @@ htmlcov/
 *_USE_CASE.md
 *_CUSTOMER*.md
 ERICSSON*.md
+
+# Internal Amazon documents
+AMAZON_NARRATIVE.md
+PRFAQ.md
+PR_FAQ.md
+*_NARRATIVE.md
