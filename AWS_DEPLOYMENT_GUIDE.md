@@ -7,7 +7,14 @@ Complete guide to deploy and test the MCP Semantic Layer Extension with real AWS
 - AWS Account with admin access
 - AWS CLI configured (`aws configure`)
 - Python 3.9+
-- Sufficient AWS permissions for Glue, S3, Textract, Comprehend
+- Sufficient AWS permissions for:
+  - AWS Glue Data Catalog
+  - Amazon S3
+  - Amazon Textract (optional)
+  - Amazon Comprehend (optional)
+  - Amazon Bedrock (for v0.2.0 AI features)
+
+**Note:** For v0.2.0 AI-powered metadata generation, you need access to Amazon Bedrock with Claude 3 Sonnet model enabled in your region.
 
 ## Architecture Overview
 

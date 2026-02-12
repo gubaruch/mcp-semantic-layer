@@ -288,6 +288,156 @@ class SemanticLayerServer:
                 max_results=max_results,
                 include_relationships=include_relationships
             )
+        
+        @self.mcp.tool()
+        def semantic_generate_metadata(
+            asset_id: str,
+            use_data_profile: bool = True,
+            generate_llm_instructions: bool = True
+        ):
+            """
+            Generate metadata automatically using AI.
+            
+            Inspired by Google Dataplex's AI-generated metadata.
+            Uses Amazon Bedrock to analyze data and generate:
+            - Column descriptions
+            - Glossary term suggestions
+            - LLM instructions for AI agents
+            - Verified query examples
+            """
+            from semantic_layer.core.metadata_generator import AIMetadataGenerator
+            
+            asset = self._get_asset(asset_id)
+            generator = AIMetadataGenerator(region=self.config.aws_region)
+            
+            result = {
+                "asset_id": asset_id,
+                "asset_name": asset.name,
+                "generated_metadata": {}
+            }
+            
+            # Generate column descriptions for structured assets
+            if asset.data_format == "structured":
+                column_metadata = []
+                for col in asset.columns:
+                    description = generator.generate_column_description(
+                        column_name=col.name,
+                        data_type=col.data_type,
+                        data_profile=None,  # TODO: Get from Glue Data Quality
+                        table_context=asset.description
+                    )
+                    
+                    glossary_terms = generator.suggest_glossary_terms(
+                        column_name=col.name,
+                        data_type=col.data_type,
+                        existing_glossary=asset.glossary_terms
+                    )
+                    
+                    column_metadata.append({
+                        "column_name": col.name,
+                        "generated_description": description,
+                        "suggested_glossary_terms": glossary_terms
+                    })
+                
+                result["generated_metadata"]["columns"] = column_metadata
+            
+            # Generate LLM instructions
+            if generate_llm_instructions:
+                llm_instructions = generator.generate_llm_instructions(
+                    asset_name=asset.name,
+                    asset_type=asset.asset_type,
+                    columns=[{"name": c.name, "type": c.data_type} for c in asset.columns] if asset.data_format == "structured" else [],
+                    business_context=asset.description
+                )
+                
+                verified_queries = generator.generate_verified_queries(
+                    asset_name=asset.name,
+                    columns=[{"name": c.name} for c in asset.columns] if asset.data_format == "structured" else []
+                )
+                
+                result["generated_metadata"]["llm_instructions"] = llm_instructions
+                result["generated_metadata"]["verified_queries"] = verified_queries
+            
+            result["_meta"] = {
+                "semantic": {
+                    "generation_method": "ai_powered",
+                    "model": "amazon_bedrock",
+                    "timestamp": "2026-02-12T00:00:00Z"
+                }
+            }
+            
+            return result
+        
+        @self.mcp.tool()
+        def semantic_auto_generate(
+            database: str,
+            include_metrics: bool = True,
+            include_dimensions: bool = True
+        ):
+            """
+            Automatically generate semantic definitions for a database.
+            
+            Inspired by Databricks' AI-assisted authoring.
+            Analyzes tables and infers:
+            - Metrics from numeric columns
+            - Dimensions from categorical columns
+            - Relationships from foreign keys
+            - Glossary terms from patterns
+            """
+            from semantic_layer.core.metadata_generator import AIMetadataGenerator
+            
+            generator = AIMetadataGenerator(region=self.config.aws_region)
+            
+            # Get all tables in database
+            assets = self.structured_handler.search_assets(
+                search_query=None,
+                glossary_terms=None,
+                asset_types=["table"],
+                max_results=100
+            )
+            
+            # Filter by database
+            db_assets = [a for a in assets if a.database == database]
+            
+            result = {
+                "database": database,
+                "tables_analyzed": len(db_assets),
+                "generated_semantics": []
+            }
+            
+            for asset in db_assets:
+                table_semantics = {
+                    "table_id": asset.id,
+                    "table_name": asset.name
+                }
+                
+                # Infer metrics
+                if include_metrics:
+                    metrics = generator.infer_metrics(
+                        table_name=asset.name,
+                        columns=[{"name": c.name, "data_type": c.data_type} for c in asset.columns]
+                    )
+                    table_semantics["suggested_metrics"] = metrics
+                
+                # Infer dimensions
+                if include_dimensions:
+                    dimensions = generator.infer_dimensions(
+                        table_name=asset.name,
+                        columns=[{"name": c.name, "data_type": c.data_type} for c in asset.columns]
+                    )
+                    table_semantics["suggested_dimensions"] = dimensions
+                
+                result["generated_semantics"].append(table_semantics)
+            
+            result["_meta"] = {
+                "semantic": {
+                    "generation_method": "ai_powered",
+                    "model": "amazon_bedrock",
+                    "timestamp": "2026-02-12T00:00:00Z"
+                }
+            }
+            
+            return result
     
     def _get_asset(self, asset_id: str) -> SemanticAsset:
         """Get asset from backend handlers."""

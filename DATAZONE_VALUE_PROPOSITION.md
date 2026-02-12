@@ -138,28 +138,46 @@ lineage = datazone.get_lineage(asset_id="customer_revenue")
 │  • semantic/get_metadata (business context + lineage)       │
 └─────────────────────────────────────────────────────────────┘
                               │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    Amazon DataZone                           │
+│              (Unified Business Catalog)                      │
+│                                                              │
+│  ┌──────────────────────┐    ┌──────────────────────┐      │
+│  │ Structured Data      │    │ Unstructured Data    │      │
+│  │ (Glue Tables)        │    │ (S3 Object           │      │
+│  │                      │    │  Collections)        │      │
+│  │ • Business Name      │    │ • Business Name      │      │
+│  │ • Glossary Terms     │    │ • Glossary Terms     │      │
+│  │ • Quality Score      │    │ • Metadata Forms     │      │
+│  │ • Lineage            │    │ • Subscriptions      │      │
+│  │ • Subscriptions      │    │ • Business Context   │      │
+│  └──────────────────────┘    └──────────────────────┘      │
+│                                                              │
+│  ┌──────────────────────────────────────────────────┐      │
+│  │         Business Glossaries                       │      │
+│  │  • Customer: "Individual or organization..."      │      │
+│  │  • Revenue: "Income from operations..."           │      │
+│  │  • Relationships between terms                    │      │
+│  └──────────────────────────────────────────────────┘      │
+└─────────────────────────────────────────────────────────────┘
+                              │
                 ┌─────────────┴─────────────┐
                 ▼                           ▼
 ┌───────────────────────┐     ┌───────────────────────┐
-│   Amazon DataZone     │     │   AWS Glue Data       │
-│   (Business Layer)    │     │   Catalog             │
-│                       │     │   (Technical Layer)   │
-│ • Glossary: "Revenue" │     │ • Table: orders       │
-│   Definition: "Income │     │ • Columns: amount,    │
-│   from operations..." │     │   order_date, ...     │
-│                       │     │ • Location: s3://...  │
-│ • Business Name:      │     │ • Format: Parquet     │
-│   "Customer Revenue"  │     │                       │
+│   AWS Glue Data       │     │   Amazon S3           │
+│   Catalog             │     │                       │
+│   (Technical Layer)   │     │   (Storage Layer)     │
 │                       │     │                       │
-│ • Owner: Sales Team   │     │                       │
-│                       │     │                       │
-│ • Subscription:       │     │                       │
-│   Required            │     │                       │
-│                       │     │                       │
-│ • Quality: 95%        │     │                       │
-│   (tracked daily)     │     │                       │
+│ • Table: orders       │     │ • Documents (PDF)     │
+│ • Columns: amount,    │     │ • Reports (DOCX)      │
+│   order_date, ...     │     │ • Markdown files      │
+│ • Location: s3://...  │     │ • Text files          │
+│ • Format: Parquet     │     │                       │
 └───────────────────────┘     └───────────────────────┘
 ```
+
+**Key Insight:** DataZone natively catalogs BOTH structured (Glue tables) AND unstructured (S3 documents) data with unified business context!
 
 ## Real-World Impact
 
@@ -224,6 +242,135 @@ lineage = datazone.get_lineage(asset_id="customer_revenue")
 - **What**: Comments, ratings, discussions
 - **Why**: Crowdsourced data knowledge
 - **How**: Built into DataZone portal
+
+## Simplified Architecture with Native S3 Support
+
+### Discovery: DataZone Natively Catalogs S3 Documents
+
+After exploring AWS documentation, we discovered that **DataZone natively supports S3 Object Collections**:
+
+```python
+# Publish S3 documents to DataZone (no custom code needed!)
+datazone.create_asset(
+    domainIdentifier="dzd_xxx",
+    owningProjectIdentifier="project_xxx",
+    name="Customer Contracts",
+    typeIdentifier="S3ObjectCollectionAssetType",
+    formsInput=[{
+        "formName": "S3ObjectCollectionForm",
+        "content": {
+            "s3Location": "arn:aws:s3:::my-bucket/contracts/"
+        }
+    }]
+)
+
+# Enrich with business context
+datazone.update_asset(
+    assetIdentifier="asset_xxx",
+    formsInput=[{
+        "formName": "BusinessMetadataForm",
+        "content": {
+            "businessName": "Customer Contracts",
+            "businessDescription": "Legal contracts with customers",
+            "owner": "Legal Team",
+            "glossaryTerms": ["Customer", "Contract", "Legal"]
+        }
+    }]
+)
+```
+
+### What This Means
+
+**We DON'T Need (for basic cataloging):**
+- ❌ Custom S3Handler class
+- ❌ Textract for basic metadata extraction
+- ❌ Comprehend for basic entity extraction
+- ❌ Custom metadata storage
+
+**DataZone Provides Natively:**
+- ✅ S3 Object Collection asset type
+- ✅ Business metadata forms
+- ✅ Glossary term associations
+- ✅ Subscription workflows
+- ✅ Search and discovery
+- ✅ Access control
+
+**We STILL Need (for semantic relationships):**
+- ⚠️ Textract/Comprehend: ONLY if we want to find relationships between table columns and document content
+- ⚠️ Custom Relationship Handler: To discover semantic links between structured and unstructured data
+
+### Simplified Implementation
+
+**Phase 1: Basic Cataloging (No Textract/Comprehend)**
+```python
+# DataZone handles everything!
+semantic_layer = SemanticLayer(
+    datazone_domain_id="dzd_xxx",
+    region="us-east-1"
+)
+
+# Discover both structured and unstructured
+assets = semantic_layer.discover(
+    search_query="customer",
+    glossary_terms=["Customer"],
+    asset_types=["table", "document"]  # Both!
+)
+
+# Returns:
+# - Glue tables with "customer" columns
+# - S3 documents tagged with "Customer" glossary term
+# - All with unified business context from DataZone
+```
+
+**Phase 2: Semantic Relationships (Optional Enhancement)**
+```python
+# Add content analysis for cross-format relationships
+semantic_layer = SemanticLayer(
+    datazone_domain_id="dzd_xxx",
+    enable_content_extraction=True,  # Enables Textract/Comprehend
+    region="us-east-1"
+)
+
+# Find relationships between tables and documents
+relationships = semantic_layer.discover_relationships(
+    asset_id="customers_table",
+    relationship_types=["references", "related_to"]
+)
+
+# Returns:
+# - Documents mentioning customer_id column
+# - Tables referenced in documents
+# - Semantic similarity scores
+```
+
+### Cost Comparison
+
+**Phase 1 (DataZone Native):**
+- DataZone: ~$1-2 per asset/month
+- S3: Standard storage
+- Glue: Catalog storage
+- **Total: ~$100-500/month**
+
+**Phase 2 (With Content Analysis):**
+- Phase 1 costs +
+- Textract: ~$1.50 per 1,000 pages
+- Comprehend: ~$0.0001 per unit
+- **Additional: ~$500-2,000/month**
+
+### Architecture Evolution
+
+**Before (Complex):**
+```
+MCP Layer → Custom S3Handler → Textract → Comprehend → Custom Storage
+         → DataZone Handler → DataZone
+         → Glue Handler → Glue
+```
+
+**After (Simplified):**
+```
+MCP Layer → DataZone Handler → DataZone (handles both Glue + S3!)
+         → Optional: Content Extractor (only for semantic relationships)
+```
 
 ## Implementation Strategy
 

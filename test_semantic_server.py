@@ -122,6 +122,121 @@ def test_relationships():
         print("No assets found")
 
 
+def test_ai_metadata_generation():
+    """Test AI-powered metadata generation (v0.2.0)."""
+    print("\n=== Testing AI Metadata Generation (v0.2.0) ===")
+    
+    config = SemanticLayerConfig.from_env()
+    server = SemanticLayerServer(config)
+    
+    # Discover a structured asset
+    result = server.discovery_engine.discover(
+        search_query="",
+        data_formats=["structured"],
+        max_results=1
+    )
+    
+    if result['assets']:
+        asset_id = result['assets'][0]['id']
+        print(f"Generating AI metadata for: {asset_id}")
+        
+        try:
+            from semantic_layer.core.metadata_generator import AIMetadataGenerator
+            
+            generator = AIMetadataGenerator(region=config.aws_region)
+            asset = server._get_asset(asset_id)
+            
+            # Test column description generation
+            if asset.data_format == "structured" and asset.columns:
+                col = asset.columns[0]
+                description = generator.generate_column_description(
+                    column_name=col.name,
+                    data_type=col.data_type,
+                    table_context=asset.description
+                )
+                print(f"  Column '{col.name}' description: {description[:100]}...")
+            
+            # Test metric inference
+            metrics = generator.infer_metrics(
+                table_name=asset.name,
+                columns=[{"name": c.name, "data_type": c.data_type} for c in asset.columns]
+            )
+            print(f"  Inferred {len(metrics)} metrics")
+            for metric in metrics[:2]:
+                print(f"    - {metric['name']}: {metric['expression']}")
+            
+            # Test dimension inference
+            dimensions = generator.infer_dimensions(
+                table_name=asset.name,
+                columns=[{"name": c.name, "data_type": c.data_type} for c in asset.columns]
+            )
+            print(f"  Inferred {len(dimensions)} dimensions")
+            for dim in dimensions[:2]:
+                print(f"    - {dim['name']} ({dim['type']})")
+                
+        except Exception as e:
+            print(f"  Error (may need Bedrock access): {e}")
+    else:
+        print("No structured assets found")
+
+
+def test_auto_generate():
+    """Test auto-generate semantic definitions (v0.2.0)."""
+    print("\n=== Testing Auto-Generate Semantics (v0.2.0) ===")
+    
+    config = SemanticLayerConfig.from_env()
+    server = SemanticLayerServer(config)
+    
+    # Get first database
+    result = server.discovery_engine.discover(
+        search_query="",
+        data_formats=["structured"],
+        max_results=1
+    )
+    
+    if result['assets']:
+        database = result['assets'][0]['database']
+        print(f"Auto-generating semantics for database: {database}")
+        
+        try:
+            from semantic_layer.core.metadata_generator import AIMetadataGenerator
+            
+            generator = AIMetadataGenerator(region=config.aws_region)
+            
+            # Get tables in database
+            assets = server.structured_handler.search_assets(
+                search_query=None,
+                glossary_terms=None,
+                asset_types=["table"],
+                max_results=5
+            )
+            
+            db_assets = [a for a in assets if a.database == database]
+            print(f"  Found {len(db_assets)} tables")
+            
+            for asset in db_assets[:2]:
+                print(f"\n  Table: {asset.name}")
+                
+                # Infer metrics
+                metrics = generator.infer_metrics(
+                    table_name=asset.name,
+                    columns=[{"name": c.name, "data_type": c.data_type} for c in asset.columns]
+                )
+                print(f"    Metrics: {len(metrics)}")
+                
+                # Infer dimensions
+                dimensions = generator.infer_dimensions(
+                    table_name=asset.name,
+                    columns=[{"name": c.name, "data_type": c.data_type} for c in asset.columns]
+                )
+                print(f"    Dimensions: {len(dimensions)}")
+                
+        except Exception as e:
+            print(f"  Error: {e}")
+    else:
+        print("No databases found")
+
+
 def main():
     """Run all tests."""
     print("=" * 60)
@@ -133,6 +248,8 @@ def main():
         test_validation()
         test_query_template()
         test_relationships()
+        test_ai_metadata_generation()
+        test_auto_generate()
         
         print("\n" + "=" * 60)
         print("All tests completed!")

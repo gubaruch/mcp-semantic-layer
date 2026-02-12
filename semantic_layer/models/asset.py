@@ -6,6 +6,25 @@ from datetime import datetime
 
 
 @dataclass
+class MetricDefinition:
+    """Definition of a business metric."""
+    name: str
+    expression: str  # SQL expression (e.g., "SUM(amount)")
+    aggregation: str  # SUM, AVG, COUNT, MIN, MAX
+    description: str
+    business_owner: Optional[str] = None
+    tags: List[str] = field(default_factory=list)
+
+
+@dataclass
+class DimensionHierarchy:
+    """Hierarchical dimension for drill-down."""
+    name: str
+    levels: List[str]  # e.g., ["country", "state", "city"]
+    description: Optional[str] = None
+
+
+@dataclass
 class ColumnMetadata:
     """Metadata for a table column."""
     name: str
@@ -15,6 +34,18 @@ class ColumnMetadata:
     is_foreign_key: bool = False
     description: Optional[str] = None
     glossary_term: Optional[str] = None
+    
+    # Enhanced metadata (inspired by Databricks & Google)
+    column_type: Optional[str] = None  # "fact", "dimension", "metric"
+    aggregation_method: Optional[str] = None  # "SUM", "AVG", "COUNT"
+    is_measure: bool = False  # Can be aggregated?
+    hierarchy: Optional[DimensionHierarchy] = None
+    
+    # AI-specific metadata (inspired by Databricks)
+    llm_instructions: Optional[str] = None  # How AI should use this column
+    verified_queries: List[str] = field(default_factory=list)  # Example queries
+    display_format: Optional[str] = None  # e.g., "$#,##0.00"
+    discovery_tags: List[str] = field(default_factory=list)  # Search tags
 
 
 @dataclass
@@ -63,6 +94,12 @@ class StructuredAsset:
     tags: Dict[str, str]
     created_at: str
     updated_at: str
+    
+    # Enhanced metadata (inspired by Databricks & Snowflake)
+    metrics: List[MetricDefinition] = field(default_factory=list)
+    llm_instructions: Optional[str] = None  # How AI agents should use this asset
+    verified_queries: List[str] = field(default_factory=list)  # Example queries that work
+    discovery_tags: List[str] = field(default_factory=list)  # Tags for search
 
 
 @dataclass
@@ -99,10 +136,16 @@ class SemanticAsset:
     database: Optional[str] = None
     schema_name: Optional[str] = None
     columns: List[ColumnMetadata] = field(default_factory=list)
+    metrics: List[MetricDefinition] = field(default_factory=list)
     
     # For unstructured data
     storage_location: Optional[str] = None
     content_metadata: Optional[ContentMetadata] = None
+    
+    # AI-specific metadata (inspired by Databricks)
+    llm_instructions: Optional[str] = None
+    verified_queries: List[str] = field(default_factory=list)
+    discovery_tags: List[str] = field(default_factory=list)
     
     # Relationships
     relationships: List['AssetRelationship'] = field(default_factory=list)

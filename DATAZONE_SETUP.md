@@ -1,117 +1,213 @@
-# DataZone Setup Guide
+# DataZone Native Support for Unstructured Data
 
-## Quick Console Setup (5 minutes)
+## Executive Summary
 
-### Step 1: Open DataZone Console
-Open this URL in your browser:
+After exploring AWS documentation, we've discovered that **Amazon DataZone natively supports publishing unstructured data (S3 documents) to the catalog** without requiring Textract or Comprehend for basic cataloging. This significantly simplifies our architecture.
+
+## Key Findings
+
+### 1. S3 Object Collection Asset Type
+
+DataZone provides a built-in asset type called **S3ObjectCollectionAssetType** specifically designed for unstructured data:
+
+- **Direct S3 Publishing**: You can publish S3 buckets, folders, or prefixes directly to DataZone
+- **Business Metadata**: Assets can be enriched with:
+  - Custom names and descriptions
+  - Glossary terms
+  - Metadata forms (custom fields)
+  - README files
+- **Governance**: Full subscription workflow with access control
+- **Discovery**: Searchable in the DataZone catalog with semantic search
+
+### 2. SageMaker Catalog Integration (July 2025)
+
+Amazon SageMaker Catalog added support for S3 general purpose buckets:
+
+- **S3 Object Collections**: Data producers can share unstructured data as managed assets
+- **Business Context**: Can be curated with business metadata
+- **Read/Write Access**: Supports both read-only and read-write subscriptions (November 2025)
+- **Cross-Team Sharing**: Efficient data sharing with governance at scale
+
+### 3. Manual Asset Creation
+
+DataZone allows manual creation of S3 assets:
+
 ```
-https://console.aws.amazon.com/datazone/home?region=us-east-1#/domains/dzd-drrffqhrknpmlj
-```
-
-### Step 2: Create Environment
-1. Click on **"governed-truth-project"**
-2. Go to **"Environments"** tab
-3. Click **"Create environment"**
-4. Select **"Data Lake"** blueprint
-5. Name: `governed-truth-env`
-6. Click **"Create"**
-7. Wait ~2 minutes for it to provision
-
-### Step 3: Create Data Source
-1. Still in the project, go to **"Data sources"** tab
-2. Click **"Create data source"**
-3. Configuration:
-   - **Name**: `governed-truth-glue-source`
-   - **Environment**: Select `governed-truth-env` (from step 2)
-   - **Source type**: AWS Glue
-   - **Database**: `governed_truth_db`
-   - **Tables**: Select all (customers_good, customers_bad, transactions, products)
-4. Click **"Create and run"**
-5. Wait ~3-5 minutes for the run to complete
-
-### Step 4: Verify Assets Published
-1. Go to **"Catalog"** → **"Assets"**
-2. You should see 4 assets:
-   - customers_good
-   - customers_bad  
-   - transactions
-   - products
-
-### Step 5: Subscribe to Assets (Optional for testing)
-For each asset:
-1. Click on the asset
-2. Click **"Subscribe"**
-3. Select your project
-4. Click **"Submit request"**
-5. Approve the subscription request
-
-## Alternative: Use AWS CLI
-
-If you prefer CLI, here are the commands:
-
-```bash
-# Set variables
-DOMAIN_ID="dzd-drrffqhrknpmlj"
-PROJECT_ID="4i887re6kigron"
-REGION="us-east-1"
-
-# Create environment (requires blueprint ID - get from console)
-aws datazone create-environment \
-  --domain-identifier $DOMAIN_ID \
-  --project-identifier $PROJECT_ID \
-  --name governed-truth-env \
-  --environment-blueprint-identifier <BLUEPRINT_ID> \
-  --region $REGION
-
-# Create data source (after environment is ready)
-aws datazone create-data-source \
-  --domain-identifier $DOMAIN_ID \
-  --project-identifier $PROJECT_ID \
-  --environment-identifier <ENV_ID> \
-  --name governed-truth-glue-source \
-  --type GLUE \
-  --configuration '{"glueRunConfiguration":{"relationalFilterConfigurations":[{"databaseName":"governed_truth_db"}]}}' \
-  --enable-setting ENABLED \
-  --region $REGION
-
-# Run the data source
-aws datazone start-data-source-run \
-  --domain-identifier $DOMAIN_ID \
-  --data-source-identifier <DATA_SOURCE_ID> \
-  --region $REGION
+Asset Type: S3 object collection
+S3 Location ARN: arn:aws:s3:::bucket-name/prefix/
+Publishing: Immediate or inventory-first
 ```
 
-## After Setup
+### 4. Metadata Enrichment
 
-Once the data source run completes, you can:
+Once published, assets can be enriched with:
 
-1. **Run Data Quality Evaluations:**
-   ```bash
-   cd governed-truth-mcp
-   python samples/deploy.py --stack-name governed-truth-demo --region us-east-1
-   ```
+- **Metadata Forms**: Custom fields for business context
+- **Glossary Terms**: Business vocabulary associations
+- **Descriptions**: AI-generated or manual descriptions
+- **Quality Scores**: Integration with AWS Glue Data Quality
+- **Lineage**: Data lineage tracking (preview)
 
-2. **Test the MCP Server:**
-   ```bash
-   python server.py
-   ```
+## Architecture Implications
 
-3. **Configure in your MCP client** (e.g., Claude Desktop):
-   ```json
-   {
-     "mcpServers": {
-       "governed-truth": {
-         "command": "python",
-         "args": ["/Users/gubaruch/semantic_layer/governed-truth-mcp/server.py"]
-       }
-     }
-   }
-   ```
+### What We DON'T Need (for basic cataloging):
 
-## Your Configuration
+1. **Textract**: Not required for basic S3 document cataloging
+2. **Comprehend**: Not required for basic entity extraction
+3. **Custom S3Handler**: DataZone handles S3 metadata natively
 
-- **Domain ID**: `dzd-drrffqhrknpmlj`
-- **Project ID**: `4i887re6kigron`
-- **Region**: `us-east-1`
-- **Glue Database**: `governed_truth_db`
-- **Tables**: customers_good, customers_bad, transactions, products
+### What We STILL NEED (for semantic relationships):
+
+1. **Textract/Comprehend**: ONLY if we want to:
+   - Extract text content from PDFs for semantic search
+   - Find entities within documents
+   - Create relationships between table columns and document content
+   - Enable cross-format semantic queries
+
+2. **Custom Relationship Handler**: To discover semantic relationships between:
+   - Structured data (Glue tables)
+   - Unstructured data (S3 documents)
+   - Based on content analysis
+
+## Recommended Architecture
+
+### Phase 1: Basic Cataloging (Simplified)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    MCP Semantic Layer                        │
+├─────────────────────────────────────────────────────────────┤
+│                                                              │
+│  ┌──────────────────┐         ┌──────────────────┐         │
+│  │ DataZone Handler │         │ Relationship     │         │
+│  │                  │         │ Handler          │         │
+│  │ - Structured     │◄────────┤                  │         │
+│  │ - Unstructured   │         │ - FK Discovery   │         │
+│  │ - Glossaries     │         │ - Lazy Semantic  │         │
+│  │ - Lineage        │         │                  │         │
+│  └──────────────────┘         └──────────────────┘         │
+│           │                            │                     │
+└───────────┼────────────────────────────┼─────────────────────┘
+            │                            │
+            ▼                            ▼
+   ┌────────────────┐          ┌────────────────┐
+   │ Amazon         │          │ AWS Glue       │
+   │ DataZone       │          │ Data Catalog   │
+   │                │          │                │
+   │ - Glue Tables  │          │ - FK Metadata  │
+   │ - S3 Objects   │          │ - Constraints  │
+   │ - Glossaries   │          │                │
+   │ - Lineage      │          │                │
+   └────────────────┘          └────────────────┘
+            │
+            ▼
+   ┌────────────────┐
+   │ Amazon S3      │
+   │                │
+   │ - Documents    │
+   │ - Data Files   │
+   └────────────────┘
+```
+
+**Benefits:**
+- Simpler architecture
+- No Textract/Comprehend costs for basic cataloging
+- Faster implementation
+- Native DataZone features (search, governance, subscriptions)
+
+### Phase 2: Semantic Relationships (Optional Enhancement)
+
+Add Textract/Comprehend ONLY when needed for:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│              Enhanced Semantic Relationships                 │
+├─────────────────────────────────────────────────────────────┤
+│                                                              │
+│  ┌──────────────────┐         ┌──────────────────┐         │
+│  │ Content          │         │ Semantic         │         │
+│  │ Extractor        │────────►│ Analyzer         │         │
+│  │                  │         │                  │         │
+│  │ - Textract       │         │ - Comprehend     │         │
+│  │ - PDF Parser     │         │ - Entity Match   │         │
+│  └──────────────────┘         │ - Column-Doc     │         │
+│           │                   │   Relationships  │         │
+│           │                   └──────────────────┘         │
+│           ▼                            │                     │
+│  ┌──────────────────┐                 │                     │
+│  │ Document         │◄────────────────┘                     │
+│  │ Content Store    │                                       │
+│  │ (S3 or Vector DB)│                                       │
+│  └──────────────────┘                                       │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Use Cases:**
+- "Find all documents mentioning customer_id"
+- "Show tables and documents related to 'revenue'"
+- "What documents reference this table column?"
+
+## Implementation Strategy
+
+### Immediate Changes
+
+1. **Remove S3Handler** from core implementation
+   - DataZone handles S3 metadata natively
+   - No need for custom S3 metadata extraction
+
+2. **Simplify DataZoneHandler**
+   - Focus on unified discovery (structured + unstructured)
+   - Leverage native S3 Object Collection support
+   - Use DataZone metadata forms for business context
+
+3. **Update Documentation**
+   - Remove Textract/Comprehend from required services
+   - Mark them as optional for semantic relationships
+   - Update deployment guide with simplified setup
+
+### Optional Enhancements (Future)
+
+1. **Content Extraction Plugin**
+   - Implement as optional plugin
+   - Only activated when semantic relationships needed
+   - Configurable per deployment
+
+2. **Semantic Search**
+   - Add vector embeddings for document content
+   - Enable cross-format semantic queries
+   - Integrate with Amazon Bedrock for embeddings
+
+## Cost Implications
+
+### Phase 1 (Basic Cataloging)
+- **DataZone**: ~$1-2 per asset per month
+- **S3**: Standard storage costs
+- **Glue**: Catalog storage (minimal)
+- **Total**: ~$100-500/month for typical deployment
+
+### Phase 2 (With Semantic Relationships)
+- **Textract**: ~$1.50 per 1,000 pages
+- **Comprehend**: ~$0.0001 per unit (100 chars)
+- **Additional**: ~$500-2,000/month depending on document volume
+
+## Recommendations
+
+1. **Start with Phase 1**: Use DataZone's native S3 support
+2. **Validate Use Cases**: Determine if semantic relationships are needed
+3. **Add Phase 2 Selectively**: Only for use cases requiring content analysis
+4. **Plugin Architecture**: Keep Textract/Comprehend as optional plugins
+
+## References
+
+- [Implement custom subscription workflow for S3 assets](https://aws.amazon.com/blogs/big-data/implement-a-custom-subscription-workflow-for-unmanaged-amazon-s3-assets-published-with-amazon-datazone/)
+- [SageMaker Catalog S3 support announcement](https://aws.amazon.com/about-aws/whats-new/2025/07/amazon-sagemaker-catalog-s3-general-purpose-buckets/)
+- [Manually create assets in DataZone](https://docs.aws.amazon.com/datazone/latest/userguide/create-data-asset-manually.html)
+- [DataZone metadata forms](https://docs.aws.amazon.com/datazone/latest/userguide/create-metadata-form.html)
+
+## Next Steps
+
+1. Review and approve simplified architecture
+2. Update implementation to remove S3Handler
+3. Enhance DataZoneHandler for unified discovery
+4. Update deployment guide and documentation
+5. Test with real AWS DataZone environment

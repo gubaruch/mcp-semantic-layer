@@ -92,17 +92,21 @@ This is a **protocol extension** with a **reference implementation**:
 │                                                              │
 │  ┌──────────────┐  ┌──────────────┐                        │
 │  │  Textract    │  │  Comprehend  │                        │
-│  │  (Extract)   │  │  (Entities)  │                        │
+│  │  (Optional)  │  │  (Optional)  │                        │
 │  └──────────────┘  └──────────────┘                        │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-**Key AWS Services:**
-- **Amazon DataZone**: Business glossaries, governance, subscriptions (RECOMMENDED)
+**Core AWS Services (Required):**
 - **AWS Glue Data Catalog**: Technical metadata, schema, partitions
+- **Amazon DataZone**: Business glossaries, governance, subscriptions (RECOMMENDED)
 - **Amazon S3**: Document storage
-- **Amazon Textract**: PDF text extraction
-- **Amazon Comprehend**: Entity and topic extraction
+
+**Optional AWS Services (Phase 2+):**
+- **Amazon Textract**: PDF text extraction (for content-based relationships)
+- **Amazon Comprehend**: Entity extraction (for semantic relationships)
+
+**Note:** Semantic layer returns query templates only - it does NOT execute queries. Query execution is the AI agent's responsibility.
 
 ## ✨ Core Principles
 
@@ -112,9 +116,20 @@ This is a **protocol extension** with a **reference implementation**:
 4. **Never Execute**: Semantic layer returns templates/plans, never executes queries
 5. **Unified Data Model**: Structured (tables) + Unstructured (documents) in one API
 
+## ✨ v0.2.0 Features - AI-Powered Metadata
+
+**NEW:** Inspired by Google Dataplex, Databricks, and Snowflake innovations:
+
+- 🤖 **AI-Generated Metadata**: Auto-generate column descriptions, glossary terms, and LLM instructions using Amazon Bedrock
+- 📊 **Auto-Generate Semantics**: Infer metrics and dimensions from data automatically
+- 🎯 **Verified Queries**: Example queries that AI agents can trust
+- 🏷️ **Discovery Tags**: Enhanced search with AI-suggested tags
+
+See [V0.2.0_ENHANCEMENTS.md](V0.2.0_ENHANCEMENTS.md) for complete details.
+
 ## 🛠️ Standard Tools
 
-The extension defines 6 standard tools that all semantic layer implementations should provide:
+The extension defines 8 standard tools that all semantic layer implementations should provide:
 
 ### 1. `semantic/discover`
 Discover assets by business terms, not technical names.
@@ -180,6 +195,28 @@ Search across structured and unstructured data.
 }
 ```
 
+### 7. `semantic/generate_metadata` (v0.2.0)
+Generate metadata automatically using AI.
+
+```python
+{
+  "asset_id": "sales_db.customer_orders",
+  "use_data_profile": true,
+  "generate_llm_instructions": true
+}
+```
+
+### 8. `semantic/auto_generate` (v0.2.0)
+Auto-generate semantic definitions for entire database.
+
+```python
+{
+  "database": "sales_db",
+  "include_metrics": true,
+  "include_dimensions": true
+}
+```
+
 ## 📊 What Makes This Special?
 
 ### 1. Protocol Extension (Like MCP Apps)
@@ -239,14 +276,24 @@ Agent: "Get customer orders with product details"
 Semantic Layer: "Found FK relationship, here's the JOIN template"
 ```
 
+### AI-Generated Metadata (v0.2.0)
+```
+Agent: "What is txn_amt column?"
+Semantic Layer: "Transaction amount in USD, derived from daily sales feed"
+Agent: "Show me example queries"
+Semantic Layer: "1. Show total revenue by region, 2. What was revenue last quarter?"
+```
+
 ## 📚 Documentation
 
+- [V0.2.0_ENHANCEMENTS.md](V0.2.0_ENHANCEMENTS.md) - **NEW: AI-powered metadata features**
 - [DATAZONE_DEPLOYMENT_GUIDE.md](DATAZONE_DEPLOYMENT_GUIDE.md) - **Production deployment with DataZone** (RECOMMENDED)
 - [AWS_DEPLOYMENT_GUIDE.md](AWS_DEPLOYMENT_GUIDE.md) - Testing without DataZone
 - [QUICKSTART.md](QUICKSTART.md) - 5-minute setup guide
 - [MCP_SEMANTIC_LAYER_EXTENSION.md](MCP_SEMANTIC_LAYER_EXTENSION.md) - Protocol specification
 - [semantic_layer/README.md](semantic_layer/README.md) - Implementation docs
 - [IMPLEMENTATION_COMPLETE.md](IMPLEMENTATION_COMPLETE.md) - What we built
+- [CLOUD_PLATFORMS_SEMANTIC_LAYER_COMPARISON.md](CLOUD_PLATFORMS_SEMANTIC_LAYER_COMPARISON.md) - Cloud platform analysis
 
 ## 🏗️ Project Structure
 
@@ -262,6 +309,7 @@ governed-truth-mcp/
 │   │   └── interfaces.py       # IStructuredDataHandler, IUnstructuredDataHandler
 │   ├── aws/                     # AWS implementation
 │   │   ├── glue_handler.py     # Glue Data Catalog
+│   │   ├── datazone_handler.py # DataZone business context
 │   │   ├── s3_handler.py       # S3 + Textract + Comprehend
 │   │   └── relationship_handler.py  # Relationship discovery
 │   └── core/                    # Business logic
@@ -269,7 +317,8 @@ governed-truth-mcp/
 │       ├── quality.py          # QualityAssessmentFramework
 │       ├── trust_gate.py       # TrustGateEnforcer
 │       ├── relationships.py    # RelationshipDiscoveryEngine
-│       └── search.py           # UnifiedSearchCoordinator
+│       ├── search.py           # UnifiedSearchCoordinator
+│       └── metadata_generator.py # AI-powered metadata (v0.2.0)
 ├── semantic_layer_server.py    # MCP server
 ├── test_semantic_server.py     # Test suite
 └── .kiro/specs/                # Specifications
