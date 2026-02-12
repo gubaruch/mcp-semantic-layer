@@ -91,15 +91,20 @@ def api_validate():
         asset = server._get_asset(asset_id)
         validation = server.trust_gate.validate(asset, "read")
         
+        gov = validation['governance']  # This is already a dict
+        quality_dims = gov.get('quality_dimensions') or {}
+        
         return jsonify({
             'success': True,
             'allowed': validation['allowed'],
             'governance': {
-                'quality_score': validation['governance'].quality_score,
-                'trust_gate_passed': validation['governance'].trust_gate_passed,
-                'completeness': validation['governance'].completeness,
-                'accuracy_score': validation['governance'].accuracy_score,
-                'freshness_score': validation['governance'].freshness_score
+                'quality_score': gov.get('quality_score', 0.0),
+                'trust_gate_passed': gov.get('trust_gate_passed', False),
+                'completeness': quality_dims.get('completeness', 0.0),
+                'accuracy_score': quality_dims.get('accuracy', 0.0),
+                'freshness_score': quality_dims.get('freshness', 0.0),
+                'rules_evaluated': gov.get('rules_evaluated', 0),
+                'rules_passed': gov.get('rules_passed', 0)
             },
             'message': validation.get('message', ''),
             'corrective_action': validation.get('corrective_action', '')
@@ -138,6 +143,8 @@ def api_metadata():
                     'glossary_term': col.glossary_term
                 })
         
+        quality_dims = governance.quality_dimensions or {}
+        
         return jsonify({
             'success': True,
             'asset': {
@@ -156,9 +163,11 @@ def api_metadata():
             'governance': {
                 'quality_score': governance.quality_score,
                 'trust_gate_passed': governance.trust_gate_passed,
-                'completeness': governance.completeness,
-                'accuracy_score': governance.accuracy_score,
-                'freshness_score': governance.freshness_score
+                'completeness': quality_dims.get('completeness', 0.0),
+                'accuracy_score': quality_dims.get('accuracy', 0.0),
+                'freshness_score': quality_dims.get('freshness', 0.0),
+                'rules_evaluated': governance.rules_evaluated,
+                'rules_passed': governance.rules_passed
             }
         })
         
