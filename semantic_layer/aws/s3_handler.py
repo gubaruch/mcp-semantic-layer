@@ -1,7 +1,7 @@
 """AWS S3 implementation for unstructured data."""
 
 import boto3
-from typing import List, Optional
+from typing import List, Optional, Dict
 from datetime import datetime
 
 from semantic_layer.backend.interfaces import IUnstructuredDataHandler

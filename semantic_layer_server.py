@@ -75,37 +75,8 @@ class SemanticLayerServer:
             relationship_engine=self.relationship_engine
         )
         
-        # Declare capability and register tools
-        self._declare_capability()
+        # Register tools (capability declaration is implicit in FastMCP)
         self._register_tools()
-    
-    def _declare_capability(self):
-        """Declare semantic capability in MCP server."""
-        self.mcp.add_capability("semantic", {
-            "version": "0.1.0",
-            "features": {
-                "discovery": True,
-                "trust_gate": True,
-                "quality_metadata": True,
-                "glossary": True,
-                "relationships": True,
-                "unified_search": True,
-                "unstructured_data": True
-            },
-            "trust_threshold": self.config.trust_threshold,
-            "supported_data_formats": ["structured", "unstructured"],
-            "supported_asset_types": ["table", "view", "document"],
-            "relationship_types": [
-                "foreign_key", "references", "derived_from",
-                "contains", "related_to"
-            ],
-            "search_capabilities": {
-                "vector_search": self.config.enable_vector_search,
-                "full_text_search": True,
-                "hybrid_search": True,
-                "graph_traversal": True
-            }
-        })
     
     def _register_tools(self):
         """Register semantic layer tools."""
