@@ -408,7 +408,7 @@ def run_agent(user_question):
         
         # Call Bedrock with tools (Claude Sonnet 4.5)
         response = bedrock.converse(
-            modelId="us.anthropic.claude-sonnet-4-5-20250514-v1:0",
+            modelId="anthropic.claude-sonnet-4-5-20250929-v1:0",
             messages=messages,
             toolConfig={"tools": TOOLS},
             system=[{

@@ -267,7 +267,7 @@ def chat():
             
             # Call Bedrock
             response = bedrock.converse(
-                modelId="us.anthropic.claude-sonnet-4-5-20250514-v1:0",
+                modelId="anthropic.claude-sonnet-4-5-20250929-v1:0",
                 messages=messages,
                 toolConfig={"tools": TOOLS},
                 system=[{"text": """You are a data analyst with access to a governed semantic layer.
