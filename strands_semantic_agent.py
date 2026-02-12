@@ -406,9 +406,9 @@ def run_agent(user_question):
         print(f"🔄 Iteration {iteration}")
         print(f"{'='*70}")
         
-        # Call Bedrock with tools
+        # Call Bedrock with tools (Claude Sonnet 4.5)
         response = bedrock.converse(
-            modelId="us.anthropic.claude-3-5-sonnet-20241022-v2:0",
+            modelId="us.anthropic.claude-sonnet-4-5-20250514-v1:0",
             messages=messages,
             toolConfig={"tools": TOOLS},
             system=[{
