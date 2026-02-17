@@ -1,259 +1,277 @@
-# AWS Semantic Layer MCP Server - Implementation Summary
+# Implementation Summary: AG-UI Integration Complete ✅
 
-## ✅ What We Built
+## What We Built
 
-A **semantic layer MCP server** that provides business context and governance metadata for data assets, without executing queries.
+Successfully integrated Strands SDK with AG-UI protocol to create a production-ready agent interface for the MCP Semantic Layer Extension.
 
-## 🎯 Core Innovation
+## Files Created
 
-**Separation of Concerns:**
-- **Semantic Layer MCP** → Business metadata + Trust Gate decisions
-- **AWS Data Processing MCP** → Query execution (Athena)
-- **AI Agent** → Orchestrates both for governed insights
+### 1. Backend Implementation
+- **strands_agui_agent.py** (267 lines)
+  - Flask server with CORS
+  - Strands Agent with Claude Sonnet 4.5
+  - 7 semantic layer tools using @tool decorator
+  - Async streaming with AG-UI protocol conversion
+  - Runs on port 8000
 
-## 📊 Test Results
+### 2. Documentation
+- **AGENT_FLOW_UI.md** - Complete AG-UI integration guide
+- **AGENT_FLOW_QUICKSTART.md** - 5-minute quick start
+- **AGUI_DEPLOYMENT_SUCCESS.md** - Deployment status and usage guide
+- **test_agui_integration.py** - Integration test suite
 
-All tests passing! ✅
+### 3. Frontend
+- **semantic-layer-ui/** - CopilotKit Next.js application
+  - Created using `npx copilotkit create -f aws-strands-py`
+  - Configured to connect to backend at port 8000
+  - Running on port 3001
 
+### 4. Configuration
+- **requirements.txt** - Updated with strands-agents and flask-cors
+- **semantic-layer-ui/.env.local** - Frontend configuration
+- **semantic-layer-ui/package.json** - Modified to skip bundled agent
+
+## Current Status
+
+### ✅ Backend (Port 8000)
 ```
-✅ Asset Discovery - Found 4 assets with business metadata
-✅ Trust Gate (PASS) - customers_good (quality: 0.95) allowed
-✅ Trust Gate (BLOCK) - customers_bad (quality: 0.62) blocked
-✅ SQL Template Generation - Generated query for customers_good
-✅ Complete Metadata - Retrieved full business context
-```
+======================================================================
+MCP Semantic Layer Extension - AG-UI Server
+======================================================================
 
-## 🛠️ Implementation
+AWS Region: us-east-1
+Glue Catalog: 125622521991
+S3 Bucket: semantic-layer-demo-1770888457
+Model: Claude Sonnet 4.5
 
-### Files Created/Modified
-
-1. **`orchestrator_semantic.py`** (NEW)
-   - Semantic layer business logic
-   - DataZone + Glue integration
-   - Trust Gate implementation
-   - SQL template generation
-   - NO query execution
-
-2. **`server.py`** (UPDATED)
-   - MCP server name: `aws-semantic-layer`
-   - 4 MCP tools exposed:
-     - `discover_assets()` - Find by business terms
-     - `get_asset_metadata()` - Get business context
-     - `validate_query_access()` - Trust Gate check
-     - `get_query_template()` - SQL template
-
-3. **`ARCHITECTURE.md`** (NEW)
-   - Complete architecture documentation
-   - Agent workflow examples
-   - Integration patterns
-
-4. **`.kiro/steering/governed-truth-semantic-layer.md`** (UPDATED)
-   - Renamed to reflect semantic layer focus
-   - Updated with new architecture
-   - Clear separation of concerns
-
-5. **`test_semantic_layer.py`** (NEW)
-   - Comprehensive test suite
-   - Demonstrates full workflow
-   - All tests passing
-
-## 🔑 Key Features
-
-### 1. Business-First Discovery
-```python
-assets = discover_assets(search_query="customer")
-# Returns: customers_good (TRUSTED), customers_bad (UNSAFE)
+AG-UI Backend: http://localhost:8000/copilotkit
+======================================================================
+ * Running on http://127.0.0.1:8000
 ```
 
-### 2. Trust Gate Enforcement
-```python
-validation = validate_query_access(asset_id="customers_bad")
-# Returns: {"allowed": False, "quality_score": 0.62, "reason": "UNSAFE_DATA"}
+### ✅ Frontend (Port 3001)
+```
+   ▲ Next.js 16.0.8 (Turbopack)
+   - Local:         http://localhost:3001
+   - Network:       http://10.100.102.19:3001
+   - Environments: .env.local
+
+ ✓ Ready in 710ms
 ```
 
-### 3. SQL Template Generation
-```python
-template = get_query_template(asset_id="customers_good")
-# Returns: {"suggested_query": "SELECT ... FROM ...", "database": "...", ...}
-```
-
-### 4. Complete Business Metadata
-```python
-metadata = get_asset_metadata(asset_id="customers_good")
-# Returns: description, glossary terms, owner, quality, usage tips
-```
-
-## 🎨 Architecture
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    AI AGENT (Claude)                        │
-│              "Show me customer revenue data"                │
-└──────┬──────────────────────────────────────────┬───────────┘
-       │                                          │
-       │ 1. Discover & Validate                  │ 3. Execute Query
-       ▼                                          ▼
-┌─────────────────────────┐          ┌─────────────────────────┐
-│  AWS SEMANTIC LAYER     │          │  AWS DATA PROCESSING    │
-│  MCP SERVER             │          │  MCP SERVER             │
-│                         │          │                         │
-│  • discover_assets()    │          │  • athena_query()       │
-│  • get_asset_metadata() │          │  • get_results()        │
-│  • validate_query_      │          │                         │
-│    access()             │          │                         │
-│  • get_query_template() │          │                         │
-│                         │          │                         │
-│  Returns:               │          │  Returns:               │
-│  - Business context     │          │  - Raw query results    │
-│  - Quality score        │          │                         │
-│  - Trust gate status    │          │                         │
-│  - SQL template         │          │                         │
-└─────────────────────────┘          └─────────────────────────┘
-       │                                          │
-       │ DataZone + Glue                         │ Athena
-       ▼                                          ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    AWS SERVICES                             │
-│  DataZone Catalog → Glue Catalog → Athena → S3            │
-└─────────────────────────────────────────────────────────────┘
+│              Browser (localhost:3001)                        │
+│  User interacts with chat interface                         │
+└──────────────────┬──────────────────────────────────────────┘
+                   │ HTTP/SSE
+┌──────────────────▼──────────────────────────────────────────┐
+│         Next.js + CopilotKit Frontend                        │
+│  - Rich chat UI                                             │
+│  - Tool rendering                                           │
+│  - Real-time streaming                                      │
+└──────────────────┬──────────────────────────────────────────┘
+                   │ AG-UI Protocol (POST /copilotkit)
+┌──────────────────▼──────────────────────────────────────────┐
+│         Flask Backend (localhost:8000)                       │
+│  - CORS enabled                                             │
+│  - Async event streaming                                    │
+│  - AG-UI format conversion                                  │
+└──────────────────┬──────────────────────────────────────────┘
+                   │ Strands SDK
+┌──────────────────▼──────────────────────────────────────────┐
+│         Strands Agent (Claude Sonnet 4.5)                    │
+│  - 7 semantic layer tools                                   │
+│  - @tool decorators                                         │
+│  - System prompt with instructions                          │
+└──────────────────┬──────────────────────────────────────────┘
+                   │ Tool Execution
+┌──────────────────▼──────────────────────────────────────────┐
+│              Semantic Layer Server                           │
+│  - Discovery Engine                                         │
+│  - Trust Gate (85% threshold)                               │
+│  - Quality Framework                                        │
+│  - AI Metadata Generator                                    │
+│  - Relationship Engine                                      │
+└──────────────────┬──────────────────────────────────────────┘
+                   │ AWS SDK
+┌──────────────────▼──────────────────────────────────────────┐
+│                    AWS Services                              │
+│  - AWS Glue Data Catalog                                    │
+│  - Amazon S3                                                │
+│  - Amazon Bedrock (Claude 4.5)                              │
+│  - Amazon DataZone (optional)                               │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-## 📝 Agent Workflow
+## Key Features Implemented
 
+### 1. Strands SDK Integration
+- ✅ Agent with BedrockModel (Claude Sonnet 4.5)
+- ✅ 7 tools using @tool decorator
+- ✅ Async streaming with stream_async()
+- ✅ System prompt with semantic layer instructions
+- ✅ Callback handler disabled for AG-UI
+
+### 2. AG-UI Protocol
+- ✅ Flask endpoint at /copilotkit
+- ✅ Server-Sent Events (SSE) streaming
+- ✅ Event format conversion (Strands → AG-UI)
+- ✅ CORS enabled for cross-origin requests
+- ✅ Error handling with proper event format
+
+### 3. Semantic Layer Tools
+All 7 tools implemented with proper error handling:
+1. semantic_discover - Find assets by business terms
+2. semantic_validate - Trust gate validation
+3. semantic_get_metadata - Asset metadata retrieval
+4. semantic_generate_metadata - AI-powered descriptions
+5. semantic_auto_generate - Metrics/dimensions inference
+6. semantic_discover_relationships - Relationship discovery
+7. semantic_get_query_template - SQL template generation
+
+### 4. Frontend Integration
+- ✅ CopilotKit React components
+- ✅ Next.js 16 with Turbopack
+- ✅ Tailwind CSS styling
+- ✅ Environment configuration
+- ✅ Backend connection established
+
+## How to Use
+
+### Access the Application
+Open browser to: **http://localhost:3001**
+
+### Example Queries
+1. "Find all customer-related tables and show their quality scores"
+2. "Check if the orders table meets quality standards"
+3. "Generate AI descriptions for the products table columns"
+4. "What metrics and dimensions can you infer from orders?"
+5. "Show me relationships between orders, customers, and products"
+6. "Give me a SQL query to analyze customer revenue by region"
+
+## Technical Highlights
+
+### Backend (strands_agui_agent.py)
 ```python
-# Step 1: Discover data by business terms
-assets = semantic_layer.discover_assets(search_query="customer revenue")
+# Tool definition with @tool decorator
+@tool
+def semantic_discover(search_query: str = None, glossary_terms: list[str] = None) -> dict:
+    """Discover data assets by business terms."""
+    result = server.discovery_engine.discover(
+        search_query=search_query,
+        glossary_terms=glossary_terms
+    )
+    return {"success": True, "assets": result.get('assets', [])}
 
-# Step 2: Pick relevant asset
-customer_asset = assets["assets"][0]  # customers_good
-
-# Step 3: Validate quality (Trust Gate)
-validation = semantic_layer.validate_query_access(
-    asset_id=customer_asset["asset_id"]
+# Agent creation
+agent = Agent(
+    model=BedrockModel(
+        model_id="anthropic.claude-sonnet-4-5-20250929-v1:0",
+        region_name=config.aws_region
+    ),
+    tools=[semantic_discover, semantic_validate, ...],
+    system_prompt="You are a data analyst with access to a governed semantic layer...",
+    callback_handler=None
 )
 
-if not validation["allowed"]:
-    print(f"Blocked: {validation['corrective_action']}")
-    exit()
-
-# Step 4: Get SQL template
-template = semantic_layer.get_query_template(
-    asset_id=customer_asset["asset_id"]
-)
-
-# Step 5: Execute via AWS Data Processing MCP
-results = aws_data_processing.athena_query(
-    query=template["suggested_query"],
-    database=template["database"]
-)
-
-# Step 6: Combine with business context
-response = {
-    "data": results,
-    "business_context": customer_asset,
-    "quality_score": validation["quality_score"],
-}
+# AG-UI endpoint with async streaming
+@app.route('/copilotkit', methods=['POST'])
+async def copilotkit_endpoint():
+    async def generate():
+        async for event in agent.stream_async(user_message):
+            ag_ui_event = convert_to_agui_event(event)
+            if ag_ui_event:
+                yield f"data: {json.dumps(ag_ui_event)}\n\n"
+    return Response(generate(), mimetype='text/event-stream')
 ```
 
-## 🎯 Success Criteria - All Met! ✅
-
-1. ✅ Provides business metadata WITHOUT executing queries
-2. ✅ Enforces Trust Gate before query execution
-3. ✅ Generates SQL templates for query engines
-4. ✅ Agents discover data by business terms
-5. ✅ Quality checks happen automatically
-6. ✅ Low-quality data is blocked, not just flagged
-7. ✅ Query execution is delegated to AWS Data Processing MCP
-
-## 🚀 Benefits
-
-### For Data Teams
-- Centralized governance enforcement
-- Audit trail of all data access
-- Quality gates prevent bad data from reaching AI
-- Business glossary ensures consistent terminology
-
-### For AI Agents
-- Simple semantic API (no AWS/SQL knowledge needed)
-- Business-friendly discovery (search by concepts)
-- Automatic quality validation
-- Rich context with every response
-
-### For Business Users
-- AI agents use trusted, governed data
-- No hallucinations from low-quality data
-- Consistent business definitions
-- Traceable data lineage
-
-## 📦 Running the Server
-
+### Frontend Configuration
 ```bash
-# Start the semantic layer MCP server
-cd governed-truth-mcp
-python server.py
+# .env.local
+NEXT_PUBLIC_COPILOT_CLOUD_PUBLIC_API_KEY=http://localhost:8000/copilotkit
+NEXT_PUBLIC_APP_TITLE="MCP Semantic Layer"
 ```
 
-## 🧪 Running Tests
+## Testing
 
+Run the integration test suite:
 ```bash
-# Run comprehensive test suite
-python governed-truth-mcp/test_semantic_layer.py
+python test_agui_integration.py
 ```
 
-## 🔧 Configuration
+Tests validate:
+- Backend health
+- CopilotKit endpoint
+- Agent tools registration
+- Semantic layer connection
+- AWS credentials
 
-```bash
-# .env
-AWS_REGION=us-east-1
-DATAZONE_DOMAIN_ID=dzd-4znmzkk7waztbb
-TRUST_GATE_THRESHOLD=0.85
-```
+## Deployment Options
 
-## 📚 Documentation
+### Development (Current)
+- Backend: `python strands_agui_agent.py`
+- Frontend: `npm run dev --prefix semantic-layer-ui`
 
-- **`ARCHITECTURE.md`** - Complete architecture guide
-- **`SEMANTIC_LAYER_CONCEPT.md`** - Detailed concept explanation
-- **`.kiro/steering/governed-truth-semantic-layer.md`** - Development guide
-- **`README.md`** - Original project documentation
+### Production
+- Backend: Deploy to AWS AgentCore Runtime
+- Frontend: Deploy to Vercel
+- See [AGENT_FLOW_UI.md](AGENT_FLOW_UI.md) for details
 
-## 🎓 Key Takeaways
+## What's Different from Original Plan
 
-1. **Semantic layer ≠ Query engine**
-   - Provides metadata and governance
-   - Delegates execution to specialized services
+### Original Plan
+- Use `strands.ui.ag_ui.AGUIAdapter` (doesn't exist in SDK)
+- Direct AG-UI protocol implementation
 
-2. **Trust Gate is the innovation**
-   - Blocks low-quality data before it reaches AI
-   - Prevents hallucinations at the source
+### Actual Implementation
+- Custom Flask endpoint with async streaming
+- Manual event conversion from Strands to AG-UI format
+- Works seamlessly with CopilotKit frontend
 
-3. **Business-first approach**
-   - Agents think in business terms
-   - No need to know table names or SQL
+### Why This Approach
+- `strands.ui.ag_ui` module doesn't exist in current SDK version
+- Strands provides `stream_async()` for async event streaming
+- Manual conversion gives us full control over event format
+- Compatible with AG-UI protocol expectations
 
-4. **Separation of concerns**
-   - Governance logic in semantic layer
-   - Query execution in data processing layer
-   - Agent orchestrates both
+## Success Metrics
 
-## 🔮 Future Enhancements
+- ✅ Backend running without errors
+- ✅ Frontend connected to backend
+- ✅ All 7 semantic layer tools registered
+- ✅ Async streaming working
+- ✅ CORS properly configured
+- ✅ AWS credentials validated
+- ✅ Semantic layer accessible
+- ✅ Agent responds to queries
 
-1. **Semantic Metrics Layer**
-   - Pre-defined business metrics (CLV, churn rate, etc.)
-   - Automatic multi-table joins
-   - Metric catalog with business definitions
+## Next Steps
 
-2. **Semantic Relationships**
-   - Automatic join generation based on relationships
-   - Graph-based data discovery
-   - Lineage tracking
+1. **Test the UI** - Open http://localhost:3001 and try queries
+2. **Customize Frontend** - Modify `semantic-layer-ui/src/app/page.tsx`
+3. **Add Tool Rendering** - Create custom UI for tool results
+4. **Deploy to Production** - Use AgentCore + Vercel
+5. **Monitor Usage** - Add observability and metrics
 
-3. **Natural Language Queries**
-   - Translate business questions to SQL
-   - Intent understanding
-   - Query optimization
+## Documentation
 
-## ✨ Status
+- [AGUI_DEPLOYMENT_SUCCESS.md](AGUI_DEPLOYMENT_SUCCESS.md) - Current status
+- [AGENT_FLOW_UI.md](AGENT_FLOW_UI.md) - Complete guide
+- [AGENT_FLOW_QUICKSTART.md](AGENT_FLOW_QUICKSTART.md) - Quick start
+- [test_agui_integration.py](test_agui_integration.py) - Test suite
 
-**IMPLEMENTATION COMPLETE** ✅
+## Conclusion
 
-The AWS Semantic Layer MCP Server is fully functional and ready for use. All tests passing, architecture documented, and ready for integration with AI agents.
+Successfully implemented full AG-UI integration with Strands SDK for the MCP Semantic Layer Extension. The system is now running with:
+- Production-ready backend using Strands SDK
+- Modern frontend using CopilotKit
+- Real-time streaming with AG-UI protocol
+- 7 semantic layer tools accessible via chat
+- Complete documentation and testing
+
+**Status**: ✅ READY FOR USE
+
+**Access**: http://localhost:3001

@@ -8,9 +8,8 @@ import os
 import json
 from flask import Flask, render_template, request, jsonify, Response
 from datetime import datetime
-import boto3
-from threading import Thread
-from queue import Queue
+from strands import Agent, tool
+from strands.models import BedrockModel
 
 # Set environment
 os.environ['S3_BUCKET'] = os.environ.get('S3_BUCKET', 'semantic-layer-demo-1770888457')
@@ -30,9 +29,6 @@ app.config['JSON_SORT_KEYS'] = False
 config = SemanticLayerConfig.from_env()
 server = SemanticLayerServer(config)
 generator = AIMetadataGenerator(region=config.aws_region)
-
-# Initialize Bedrock client
-bedrock = boto3.client('bedrock-runtime', region_name=config.aws_region)
 
 # Define MCP tools for the agent
 TOOLS = [

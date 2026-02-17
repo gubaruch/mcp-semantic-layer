@@ -3,3 +3,5 @@ mcp>=1.0.0
 python-dotenv>=1.0.0
 fastmcp>=0.1.0
 flask>=3.0.0
+flask-cors>=4.0.0
+strands-agents>=1.0.0

@@ -1,223 +1,488 @@
 #!/usr/bin/env python3
 """
-Strands Agent with AG-UI for Governed-Truth MCP Server.
-Uses Agentic UI to show reasoning, tool calls, and results in real-time.
+Strands Agent with AG-UI support for MCP Semantic Layer Extension.
+Backend server that exposes semantic layer tools via AG-UI protocol.
 """
 
-import sys
 import os
+import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 from dotenv import load_dotenv
 load_dotenv()
 
-import boto3
+# Set environment
+os.environ['S3_BUCKET'] = os.environ.get('S3_BUCKET', 'semantic-layer-demo-1770888457')
+os.environ['AWS_REGION'] = os.environ.get('AWS_REGION', 'us-east-1')
+os.environ['GLUE_CATALOG_ID'] = os.environ.get('GLUE_CATALOG_ID', '125622521991')
+os.environ['TRUST_THRESHOLD'] = '0.85'
+
+from flask import Flask, request, Response, jsonify
+from flask_cors import CORS
 import json
-from orchestrator import DataZoneGlueOrchestrator
-from strands import Agent, tool, agui
+import asyncio
+from strands import Agent, tool
+from strands.models import BedrockModel
 
-# Initialize Bedrock and orchestrator
-bedrock = boto3.client('bedrock-runtime', region_name='us-east-1')
-orchestrator = DataZoneGlueOrchestrator(trust_threshold=0.85)
+from semantic_layer.models.config import SemanticLayerConfig
+from semantic_layer_server import SemanticLayerServer
+from semantic_layer.core.metadata_generator import AIMetadataGenerator
 
-# Define MCP tools with AG-UI decorators
+# Initialize semantic layer
+config = SemanticLayerConfig.from_env()
+server = SemanticLayerServer(config)
+generator = AIMetadataGenerator(region=config.aws_region)
+
+# Define semantic layer tools using @tool decorator
 @tool
-def query_governed_data(table: str, filters: list = None) -> dict:
+def semantic_discover(search_query: str = None, glossary_terms: list[str] = None) -> dict:
     """
-    Query data from a governed table with quality enforcement.
-    Returns data only if quality score > 0.85 (trust gate).
+    Discover data assets by business terms. Returns tables and documents with quality scores.
     
     Args:
-        table: Table name (customers_good, customers_bad, transactions, products)
-        filters: Optional list of filter dicts with column, operator, value
+        search_query: Business terms to search for (e.g., 'customer revenue', 'product sales')
+        glossary_terms: Specific glossary terms to filter by
     
     Returns:
-        Dict with success, data, row_count, execution_time_ms
+        Dictionary with discovered assets including quality scores and trust gate status
     """
-    agui.status(f"🔍 Querying table: {table}")
-    
     try:
-        # Show trust gate check
-        if 'bad' in table:
-            agui.warning("⚠️ Trust Gate: Checking data quality...")
-            agui.error("🚫 BLOCKED: Data quality score (0.62) < threshold (0.85)")
-            agui.info("💡 This table has quality issues: duplicates, invalid emails, missing fields")
-        else:
-            agui.success("✅ Trust Gate: Quality score passed (>0.85)")
-        
-        execution_id, data, exec_time = orchestrator.execute_athena_query(
-            database='governed_truth_db',
-            table=table,
-            filters=filters or []
+        result = server.discovery_engine.discover(
+            search_query=search_query,
+            glossary_terms=glossary_terms
         )
         
-        # Show results with AG-UI
-        agui.success(f"✓ Retrieved {len(data)} rows in {exec_time}ms")
-        
-        # Display data table
-        if data:
-            agui.table(
-                data[:5],  # Show first 5 rows
-                title=f"Sample Data from {table}",
-                caption=f"Showing 5 of {len(data)} rows"
-            )
-        
-        return {
-            "success": True,
-            "table": table,
-            "row_count": len(data),
-            "execution_time_ms": exec_time,
-            "data": data,
-            "execution_id": execution_id
-        }
-        
-    except Exception as e:
-        agui.error(f"❌ Query failed: {str(e)}")
-        return {
-            "success": False,
-            "error": str(e),
-            "table": table
-        }
-
-@tool
-def list_tables() -> dict:
-    """
-    List all available tables in the governed database.
-    
-    Returns:
-        Dict with success, tables list with names and columns
-    """
-    agui.status("📊 Fetching available tables...")
-    
-    try:
-        response = orchestrator.glue.get_tables(DatabaseName='governed_truth_db')
-        tables = []
-        
-        for table in response['TableList']:
-            quality = "🟢 High" if 'bad' not in table['Name'] else "🔴 Low"
-            tables.append({
-                'name': table['Name'],
-                'columns': [col['Name'] for col in table['StorageDescriptor']['Columns']],
-                'quality': quality
+        assets = []
+        for asset in result.get('assets', [])[:5]:
+            assets.append({
+                'id': asset.get('id'),
+                'name': asset.get('name'),
+                'description': asset.get('description'),
+                'asset_type': asset.get('asset_type'),
+                'quality_score': asset.get('governance_metadata', {}).get('quality_score'),
+                'trust_gate_passed': asset.get('governance_metadata', {}).get('trust_gate_passed')
             })
         
-        # Display as table
-        agui.table(
-            [{'Table': t['name'], 'Quality': t['quality'], 'Columns': len(t['columns'])} for t in tables],
-            title="Available Tables"
-        )
+        return {
+            "success": True,
+            "total_count": result.get('total_count', len(assets)),
+            "assets": assets
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+@tool
+def semantic_validate(asset_id: str) -> dict:
+    """
+    Validate if an asset meets quality thresholds (trust gate). Returns quality score and access status.
+    
+    Args:
+        asset_id: Asset ID in format: database.table_name (e.g., 'semantic_demo_db.orders')
+    
+    Returns:
+        Dictionary with validation results including quality dimensions
+    """
+    try:
+        asset = server._get_asset(asset_id)
+        validation = server.trust_gate.validate(asset, "read")
         
-        agui.success(f"✓ Found {len(tables)} tables")
+        gov = validation['governance']
+        quality_dims = gov.get('quality_dimensions') or {}
         
         return {
             "success": True,
-            "tables": tables,
-            "count": len(tables)
+            "asset_id": asset_id,
+            "allowed": validation['allowed'],
+            "quality_score": gov.get('quality_score', 0.0),
+            "trust_gate_passed": gov.get('trust_gate_passed', False),
+            "completeness": quality_dims.get('completeness', 0.0),
+            "accuracy": quality_dims.get('accuracy', 0.0),
+            "freshness": quality_dims.get('freshness', 0.0),
+            "message": validation.get('message', ''),
+            "corrective_action": validation.get('corrective_action', '')
         }
-        
     except Exception as e:
-        agui.error(f"❌ Failed to list tables: {str(e)}")
-        return {
-            "success": False,
-            "error": str(e)
-        }
+        return {"success": False, "error": str(e)}
 
-# Create Strands agent
-agent = Agent(
-    name="Governed Data Analyst",
-    model="bedrock/us.anthropic.claude-3-5-sonnet-20241022-v2:0",
-    tools=[query_governed_data, list_tables],
-    instructions="""
-    You are a data analyst with access to governed data through AWS.
-    
-    Your tools:
-    - query_governed_data: Query tables with automatic quality checks (trust gate)
-    - list_tables: See available tables
-    
-    Key principles:
-    1. Always check data quality - the trust gate blocks low-quality data
-    2. Explain what you're doing at each step
-    3. When querying data, mention the quality score
-    4. If data is blocked, explain why and suggest alternatives
-    5. Present findings clearly with numbers and insights
-    
-    Available tables:
-    - customers_good: High quality customer data (95% score)
-    - customers_bad: Low quality data (62% score) - will be BLOCKED
-    - transactions: Transaction records (92% score)
-    - products: Product catalog (98% score)
+
+@tool
+def semantic_get_metadata(asset_id: str) -> dict:
     """
+    Get complete metadata for an asset including columns, data types, and governance info.
+    
+    Args:
+        asset_id: Asset ID in format: database.table_name
+    
+    Returns:
+        Dictionary with asset metadata and column information
+    """
+    try:
+        asset = server._get_asset(asset_id)
+        governance = server.quality_framework.assess_quality(asset)
+        
+        columns = []
+        if asset.data_format == "structured":
+            for col in asset.columns[:10]:
+                columns.append({
+                    'name': col.name,
+                    'data_type': col.data_type,
+                    'is_nullable': col.is_nullable,
+                    'is_primary_key': col.is_primary_key,
+                    'description': col.description
+                })
+        
+        return {
+            "success": True,
+            "asset": {
+                'id': asset.id,
+                'name': asset.name,
+                'description': asset.description,
+                'asset_type': asset.asset_type,
+                'columns': columns
+            },
+            "quality_score": governance.quality_score
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+@tool
+def semantic_generate_metadata(asset_id: str) -> dict:
+    """
+    Generate AI-powered metadata including column descriptions using Bedrock.
+    
+    Args:
+        asset_id: Asset ID to generate metadata for
+    
+    Returns:
+        Dictionary with AI-generated column descriptions and LLM instructions
+    """
+    try:
+        asset = server._get_asset(asset_id)
+        
+        columns_metadata = []
+        if asset.data_format == "structured":
+            for col in asset.columns[:3]:
+                try:
+                    description = generator.generate_column_description(
+                        column_name=col.name,
+                        data_type=col.data_type,
+                        table_context=asset.description
+                    )
+                    columns_metadata.append({
+                        'column_name': col.name,
+                        'generated_description': description
+                    })
+                except Exception as e:
+                    columns_metadata.append({
+                        'column_name': col.name,
+                        'generated_description': f'Error: {str(e)}'
+                    })
+        
+        try:
+            llm_instructions = generator.generate_llm_instructions(
+                asset_name=asset.name,
+                asset_type=asset.asset_type,
+                columns=[{"name": c.name, "type": c.data_type} for c in asset.columns] if asset.data_format == "structured" else [],
+                business_context=asset.description
+            )
+        except Exception as e:
+            llm_instructions = f'Error: {str(e)}'
+        
+        return {
+            "success": True,
+            "asset_id": asset_id,
+            "columns": columns_metadata,
+            "llm_instructions": llm_instructions
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+@tool
+def semantic_auto_generate(asset_id: str) -> dict:
+    """
+    Auto-generate semantic definitions: infer metrics and dimensions from table structure.
+    
+    Args:
+        asset_id: Asset ID to analyze
+    
+    Returns:
+        Dictionary with inferred metrics (SUM, AVG, COUNT) and dimensions (temporal, categorical)
+    """
+    try:
+        asset = server._get_asset(asset_id)
+        
+        metrics = generator.infer_metrics(
+            table_name=asset.name,
+            columns=[{"name": c.name, "data_type": c.data_type} for c in asset.columns]
+        )
+        
+        dimensions = generator.infer_dimensions(
+            table_name=asset.name,
+            columns=[{"name": c.name, "data_type": c.data_type} for c in asset.columns]
+        )
+        
+        return {
+            "success": True,
+            "table": asset.name,
+            "metrics": metrics[:5],
+            "dimensions": dimensions[:5]
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+@tool
+def semantic_discover_relationships(asset_id: str, max_depth: int = 1) -> dict:
+    """
+    Discover relationships between assets (foreign keys, semantic connections).
+    
+    Args:
+        asset_id: Source asset ID
+        max_depth: Maximum depth to traverse (default: 1)
+    
+    Returns:
+        Dictionary with relationship graph (nodes and edges)
+    """
+    try:
+        graph = server.relationship_engine.discover(
+            asset_id=asset_id,
+            max_depth=max_depth
+        )
+        
+        nodes = [{'asset_id': n.asset_id, 'asset_name': n.asset_name} for n in graph.nodes]
+        edges = [
+            {
+                'source': e.source_id,
+                'target': e.target_id,
+                'type': e.relationship_type,
+                'strength': e.strength
+            }
+            for e in graph.edges
+        ]
+        
+        return {
+            "success": True,
+            "source_asset": asset_id,
+            "nodes": nodes,
+            "edges": edges
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+@tool
+def semantic_get_query_template(asset_id: str, columns: list[str] = None) -> dict:
+    """
+    Get SQL query template for an asset. Returns query ready for Athena execution.
+    
+    Args:
+        asset_id: Asset ID to query
+        columns: Specific columns to select (optional)
+    
+    Returns:
+        Dictionary with SQL query template
+    """
+    try:
+        template = server.structured_handler.get_query_template(
+            asset_id=asset_id,
+            columns=columns if columns else None,
+            filters=None
+        )
+        
+        return {
+            "success": True,
+            "query_type": template['query_type'],
+            "query": template['query'],
+            "execution_note": "Execute via Athena MCP server"
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+# Create Flask app
+app = Flask(__name__)
+CORS(app)
+
+# Create Strands agent with semantic layer tools
+model = BedrockModel(
+    model_id="anthropic.claude-sonnet-4-5-20250929-v1:0",
+    region_name=config.aws_region
 )
 
-def main():
-    """Run the AG-UI agent interface."""
-    
-    agui.title("🔒 Governed-Truth Data Analyst")
-    agui.markdown("""
-    Ask questions about your governed data. The agent will:
-    - Use MCP tools to query AWS data
-    - Enforce data quality through the trust gate
-    - Show reasoning and results in real-time
-    """)
-    
-    # Example questions
-    agui.section("💡 Example Questions")
-    examples = [
-        "What are the top 3 customers by revenue?",
-        "Which products are selling the most?",
-        "Try to query the customers_bad table",
-        "Show me all available tables",
-        "How many transactions do we have?"
-    ]
-    
-    for i, example in enumerate(examples, 1):
-        agui.info(f"{i}. {example}")
-    
-    agui.divider()
-    
-    # Get user question
-    question = agui.input("Ask a question:", placeholder="e.g., What are the top customers?")
-    
-    if question:
-        agui.section("🤖 Agent Response")
-        
-        # Run agent
-        with agui.spinner("Agent is thinking..."):
-            response = agent.run(question)
-        
-        # Display response
-        agui.markdown(response)
-        
-        agui.divider()
-        
-        # Show architecture
-        agui.section("🏗️ What Happened Under the Hood")
-        agui.markdown("""
-        **Flow:**
-        1. 👤 Your Question → 
-        2. 🤖 Bedrock Agent (Claude) → 
-        3. 🔧 MCP Tools (query_governed_data) → 
-        4. ⚙️ Orchestrator (Trust Gate) → 
-        5. 🔍 AWS Athena → 📊 Glue → 🗄️ S3 → 
-        6. ✅ Governed Data Returned
-        """)
+agent = Agent(
+    model=model,
+    tools=[
+        semantic_discover,
+        semantic_validate,
+        semantic_get_metadata,
+        semantic_generate_metadata,
+        semantic_auto_generate,
+        semantic_discover_relationships,
+        semantic_get_query_template
+    ],
+    system_prompt="""You are a data analyst with access to a governed semantic layer.
 
-if __name__ == "__main__":
-    # Check if running in AG-UI mode
-    if len(sys.argv) > 1 and sys.argv[1] == '--agui':
-        main()
-    else:
-        # CLI mode
-        print("=" * 70)
-        print("🔒 Governed-Truth Data Analyst (CLI Mode)")
-        print("=" * 70)
-        print("\nFor AG-UI interface, run: python strands_agui_agent.py --agui")
-        print("\nOr ask a question directly:")
-        
-        question = input("\nYour question: ").strip()
-        if question:
-            response = agent.run(question)
-            print("\n" + "=" * 70)
-            print("🤖 Agent Response:")
-            print("=" * 70)
-            print(response)
+Your tools provide:
+- semantic_discover: Find data assets by business terms
+- semantic_validate: Check data quality (trust gate at 85% threshold)
+- semantic_get_metadata: Get detailed asset information
+- semantic_generate_metadata: AI-generated descriptions using Bedrock
+- semantic_auto_generate: Infer metrics and dimensions automatically
+- semantic_discover_relationships: Find foreign keys and connections
+- semantic_get_query_template: Get SQL query templates
+
+Key principles:
+1. Always discover assets first if you don't know what's available
+2. Validate quality before using data (trust gate enforcement)
+3. Use AI features to understand data better
+4. Explain your reasoning at each step
+5. Present findings clearly with quality scores
+
+The semantic layer ensures:
+- Only high-quality data (>85% score) is accessible
+- Metadata is enriched with AI-generated descriptions
+- Relationships are automatically discovered
+- Query templates are provided (never execute queries directly)""",
+    callback_handler=None  # Disable console output for AG-UI
+)
+
+# Health check endpoint
+@app.route('/health', methods=['GET'])
+def health():
+    """Health check endpoint."""
+    return jsonify({"status": "ok", "service": "MCP Semantic Layer AG-UI Server"})
+
+
+# AG-UI info endpoint - must be at /info for CopilotKit
+@app.route('/info', methods=['GET'])
+@app.route('/copilotkit/info', methods=['GET'])
+def info():
+    """Return agent information for AG-UI protocol."""
+    return jsonify({
+        "agents": [
+            {
+                "name": "strands_agent",
+                "description": "Data analyst with access to governed semantic layer",
+                "tools": [
+                    {
+                        "name": "semantic_discover",
+                        "description": "Discover data assets by business terms"
+                    },
+                    {
+                        "name": "semantic_validate",
+                        "description": "Validate if an asset meets quality thresholds"
+                    },
+                    {
+                        "name": "semantic_get_metadata",
+                        "description": "Get complete metadata for an asset"
+                    },
+                    {
+                        "name": "semantic_generate_metadata",
+                        "description": "Generate AI-powered metadata"
+                    },
+                    {
+                        "name": "semantic_auto_generate",
+                        "description": "Auto-generate metrics and dimensions"
+                    },
+                    {
+                        "name": "semantic_discover_relationships",
+                        "description": "Discover relationships between assets"
+                    },
+                    {
+                        "name": "semantic_get_query_template",
+                        "description": "Get SQL query template"
+                    }
+                ]
+            }
+        ]
+    })
+
+
+# AG-UI endpoint using Strands async streaming
+@app.route('/', methods=['POST', 'OPTIONS'])
+@app.route('/copilotkit', methods=['POST', 'OPTIONS'])
+def copilotkit_endpoint():
+    """AG-UI compatible endpoint for CopilotKit frontend."""
+    
+    # Handle CORS preflight
+    if request.method == 'OPTIONS':
+        response = app.make_default_options_response()
+        return response
+    
+    # Get request data
+    data = request.json
+    user_message = data.get('message', data.get('messages', [{}])[-1].get('content', ''))
+    
+    def generate():
+        """Generate Server-Sent Events for AG-UI protocol."""
+        try:
+            # Use sync run instead of async stream
+            result = agent.run(user_message)
+            
+            # Send the final message
+            yield f"data: {json.dumps({'type': 'textDelta', 'delta': result})}\n\n"
+            yield f"data: {json.dumps({'type': 'done'})}\n\n"
+            
+        except Exception as e:
+            error_event = {'type': 'error', 'error': str(e)}
+            yield f"data: {json.dumps(error_event)}\n\n"
+    
+    return Response(generate(), mimetype='text/event-stream')
+
+
+def convert_to_agui_event(strands_event: dict) -> dict:
+    """Convert Strands event to AG-UI protocol format."""
+    event_type = strands_event.get('type', '')
+    
+    # Text generation
+    if 'data' in strands_event:
+        return {
+            'type': 'textDelta',
+            'delta': strands_event['data']
+        }
+    
+    # Tool usage
+    if 'current_tool_use' in strands_event:
+        tool_use = strands_event['current_tool_use']
+        if tool_use.get('name'):
+            return {
+                'type': 'toolCall',
+                'toolName': tool_use['name'],
+                'toolInput': tool_use.get('input', {})
+            }
+    
+    # Message events
+    if 'message' in strands_event:
+        message = strands_event['message']
+        return {
+            'type': 'message',
+            'role': message.get('role'),
+            'content': message.get('content')
+        }
+    
+    # Agent thinking
+    if strands_event.get('start_event_loop'):
+        return {'type': 'agentStateChange', 'state': 'thinking'}
+    
+    return None
+
+if __name__ == '__main__':
+    print("=" * 70)
+    print("MCP Semantic Layer Extension - AG-UI Server")
+    print("=" * 70)
+    print(f"\nAWS Region: {config.aws_region}")
+    print(f"Glue Catalog: {config.glue_catalog_id}")
+    print(f"S3 Bucket: {config.s3_bucket}")
+    print(f"Model: Claude Sonnet 4.5")
+    print("\nAG-UI Backend: http://localhost:8000/copilotkit")
+    print("\nNext steps:")
+    print("1. Install frontend: npx copilotkit create -f aws-strands-py")
+    print("2. Configure frontend to point to http://localhost:8000/copilotkit")
+    print("3. Start frontend: npm run dev")
+    print("\nPress Ctrl+C to stop")
+    print("=" * 70)
+    
+    app.run(debug=True, host='0.0.0.0', port=8000)
